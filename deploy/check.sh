@@ -29,5 +29,11 @@ echo '--- headers'
 curl -s -m 15 -D - -o /dev/null "$U/login" | grep -iE '^(HTTP|content-security|x-|strict|referrer|cache|set-cookie)' | sed -E 's/(tme_session|XSRF-TOKEN)=[^;]*/\1=.../' | cut -c1-330
 echo '--- parent site'
 curl -s -m 15 -o /dev/null -w '%{http_code}\n' "$(echo "$U" | sed 's#/tender$##')/"
+echo '--- the app must see each visitor, not the CDN: these two should differ'
+for v in 4 6; do
+    curl -$v -s -m 15 -o /dev/null "$U/login"
+    (cd "$(dirname "$0")/.." && /opt/alt/php84/usr/bin/php artisan app:status | grep 'latest visitor')
+    sleep 1
+done
 [ $bad = 0 ] && echo 'All as expected.'
 exit $bad
