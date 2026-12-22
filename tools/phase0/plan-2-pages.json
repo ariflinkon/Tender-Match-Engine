@@ -1,0 +1,10 @@
+[
+  {"name": "02-list-rows", "url": "https://www.eprocure.gov.bd/TenderDetailsServlet", "xhr": true,
+   "referer": "https://www.eprocure.gov.bd/resources/common/StdTenderSearch.jsp?h=t",
+   "post": {"funName": "AllTenders", "keyword": "", "pageNo": "1", "size": "10", "homeWSearch": "homeWSearch", "approve": "false", "h": "t"}},
+  {"name": "03-notice-1320555", "url": "https://www.eprocure.gov.bd/resources/common/ViewTender.jsp?id=1320555&h=t"},
+  {"name": "04-notice-1389969", "url": "https://www.eprocure.gov.bd/resources/common/ViewTender.jsp?id=1389969&h=t"},
+  {"name": "05-notice-1397314", "url": "https://www.eprocure.gov.bd/resources/common/ViewTender.jsp?id=1397314&h=t"},
+  {"name": "06-app-search-page", "url": "https://www.eprocure.gov.bd/resources/common/AdvAPPSearch.jsp"},
+  {"name": "07-bppa-works", "url": "https://www.bppa.gov.bd/advertisement-notices/advertisement-works.html"}
+]

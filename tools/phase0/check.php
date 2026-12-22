@@ -17,6 +17,8 @@ if (PHP_SAPI !== 'cli' || $argc < 4) {
     exit("Usage: php check.php <plan.json> <output-dir> <request-cap>\n");
 }
 
+require __DIR__ . '/captcha.php';
+
 const USER_AGENT = 'TenderMatchEngine/0.1 (feasibility check; +https://geckox.net; support@geckox.net)';
 const ALLOWED_HOSTS = ['www.eprocure.gov.bd', 'www.bppa.gov.bd', 'bppa.gov.bd'];
 const FORBIDDEN_PATHS = ['/LotPckDocs.jsp'];
@@ -88,7 +90,7 @@ foreach ($plan as $request) {
         $stop = "HTTP $status";
     } elseif (preg_match('/login|index\.jsp|sessiontimedout/i', $location)) {
         $stop = "redirect to $location";
-    } elseif (preg_match('/g-recaptcha|h-captcha|cf-challenge|captcha/i', $body)) {
+    } elseif (showsCaptcha($body)) {
         $stop = 'CAPTCHA marker in page';
     }
 
