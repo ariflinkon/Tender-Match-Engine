@@ -3,6 +3,7 @@
 | Input | Without it | Where it goes |
 |---|---|---|
 | Permission letter to BPPA, sent and answered | Launch gate. Keep the collector paused or decide knowingly | Outside the app |
+| A hosting account or VPS of its own | A break-in on another site of the account could reach this app's files | Before real customers enter financial data |
 | Repository made private | Anyone can read the product's code | GitHub, Settings, General |
 | Mail account (`support@geckox.net` or another) | No verification, password reset or daily brief emails. Admins verify users by hand | `.env`: `MAIL_USERNAME`, `MAIL_PASSWORD`, then `MAIL_MAILER=smtp` |
 | Telegram bot from BotFather | Telegram alerts stay off | `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` |

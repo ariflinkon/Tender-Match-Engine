@@ -54,6 +54,7 @@ final class Matcher
             $strong = [];
             Tender::query()->open()->where('nature', 'Works')->with(['estimate', 'workTypes'])->chunkById(300, function ($tenders) use ($capability, $base, $known, $tracked, &$strong): void {
                 DB::transaction(function () use ($tenders, $capability, $base, $known, $tracked, &$strong): void {
+                    $changed = [];
                     foreach ($tenders as $tender) {
                         $hash = $this->hash($base, $tender, $capability);
                         if ($known->get($tender->id) === $hash) {
@@ -67,11 +68,12 @@ final class Matcher
 
                             continue;
                         }
-                        $this->store($tender, $result, $hash);
+                        $changed[] = [$tender->id, $result, $hash];
                         if (! $known->has($tender->id) && $result['relevance']['score'] >= config('tender.strong_score') && $result['verdict']['code'] !== 'BLOCKED') {
                             $strong[] = $tender->id;
                         }
                     }
+                    $this->store($changed);
                 });
             });
 
@@ -88,7 +90,12 @@ final class Matcher
             $hash = $this->hash($this->baseHash($capability), $tender, $capability);
             $existing = MatchResult::query()->with('checks')->where('tender_id', $tender->id)->first();
 
-            return $existing?->input_hash === $hash ? $existing : DB::transaction(fn (): MatchResult => $this->store($tender, $this->evaluate($tender, $capability), $hash));
+            if ($existing?->input_hash === $hash) {
+                return $existing;
+            }
+            DB::transaction(fn () => $this->store([[$tender->id, $this->evaluate($tender, $capability), $hash]]));
+
+            return MatchResult::query()->with('checks')->where('tender_id', $tender->id)->firstOrFail();
         });
     }
 
@@ -104,18 +111,36 @@ final class Matcher
         ];
     }
 
-    private function store(Tender $tender, array $result, string $hash): MatchResult
+    /**
+     * Saves many results with a few queries, because a new company meets every open tender at once.
+     *
+     * @param  list<array{int, array<string, mixed>, string}>  $results  tender ID, result and input hash
+     */
+    private function store(array $results): void
     {
-        $match = MatchResult::query()->updateOrCreate(['tender_id' => $tender->id], [
-            'score' => $result['relevance']['score'], 'factors' => $result['relevance']['factors'], 'verdict' => $result['verdict']['code'], 'reason' => $result['verdict']['reason'],
-            'document_type' => $result['verdict']['document_type'], 'rule_version' => $this->rules->active()->id, 'input_hash' => $hash,
-        ]);
-        RequirementCheck::query()->where('match_result_id', $match->id)->delete();
-        foreach ($result['verdict']['checks'] as $check) {
-            RequirementCheck::query()->create(['match_result_id' => $match->id, ...$check]);
+        if ($results === []) {
+            return;
         }
+        $company = $this->current->idOrFail();
+        $rule = $this->rules->active()->id;
+        MatchResult::query()->upsert(array_map(fn (array $row): array => [
+            'company_id' => $company, 'tender_id' => $row[0], 'score' => $row[1]['relevance']['score'], 'factors' => json_encode($row[1]['relevance']['factors'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            'verdict' => $row[1]['verdict']['code'], 'reason' => $row[1]['verdict']['reason'], 'document_type' => $row[1]['verdict']['document_type'], 'rule_version' => $rule, 'input_hash' => $row[2],
+        ], $results), ['company_id', 'tender_id'], ['score', 'factors', 'verdict', 'reason', 'document_type', 'rule_version', 'input_hash', 'updated_at']);
 
-        return $match->load('checks');
+        $ids = MatchResult::query()->whereIn('tender_id', array_column($results, 0))->pluck('id', 'tender_id');
+        RequirementCheck::query()->whereIn('match_result_id', $ids)->delete();
+        $empty = ['key' => null, 'clause' => null, 'min' => null, 'max' => null, 'have' => null, 'short' => null, 'status' => null, 'source' => null, 'confidence' => null];
+        $checks = [];
+        foreach ($results as [$tenderId, $result]) {
+            foreach ($result['verdict']['checks'] as $check) {
+                // Through the model, so what the company has is encrypted before it is saved.
+                $checks[] = (new RequirementCheck)->forceFill(['match_result_id' => $ids[$tenderId], ...$empty, ...$check])->getAttributes();
+            }
+        }
+        foreach (array_chunk($checks, 500) as $part) {
+            RequirementCheck::query()->insert($part);
+        }
     }
 
     private function baseHash(Capability $capability): string
