@@ -28,8 +28,9 @@ export default defineConfig({
         { name: 'desktop', use: { viewport: { width: 1280, height: 900 } } },
     ],
     webServer: {
+        // PHP's server directly: "artisan serve" leaves its workers running, and then the test run never ends.
         reuseExistingServer: !process.env.CI,
-        command: 'touch storage/e2e.sqlite && php artisan migrate:fresh --seed --force && php artisan db:seed --class=DemoSeeder && php artisan serve --port=8123 --no-reload',
+        command: 'touch storage/e2e.sqlite && php artisan migrate:fresh --seed --force && php artisan db:seed --class=DemoSeeder && cd public && exec php -q -S 127.0.0.1:8123 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php',
         url: 'http://127.0.0.1:8123/tender/up',
         timeout: 60_000,
         env,
