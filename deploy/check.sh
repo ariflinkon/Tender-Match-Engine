@@ -1,0 +1,33 @@
+#!/bin/sh
+# Looks at the live site from outside the app. Changes nothing.  Usage: sh deploy/check.sh
+U=${1:-https://geckox.net/tender}
+WEB=$(cd "$(dirname "$0")/../.." && pwd)/public_html/tender
+bad=0
+expect() { # path, wanted status, wanted type
+    got=$(curl -s -m 15 -o /dev/null -w '%{http_code} %{content_type}' "$U$1")
+    case "$got" in "$2 "*"$3"*) echo "ok    $1  $got" ;; *) echo "WRONG $1  $got, wanted $2 $3"; bad=1 ;; esac
+}
+expect / 200 text/html
+expect /login 200 text/html
+expect /register 200 text/html
+expect /demo 200 text/html
+expect /page/privacy 200 text/html
+expect /up 200 json
+expect /dashboard 302
+expect /admin 302
+expect /no-such-page 404
+expect /.env 403
+expect /.tender-match-engine 403
+expect /ocr/missing.js 404
+page=$(curl -s -m 15 "$U/login")
+for file in $(echo "$page" | grep -oE "$U/build/[^\"' ]+" | sort -u); do expect "${file#"$U"}" 200; done
+for file in $(cd "$WEB" && find build ocr pdf -type f \( -name '*.mjs' -o -name '*.wasm' -o -name '*.gz' -o -name '*.traineddata' -o -name '*worker*' \) | head -20); do
+    case "$file" in *.mjs | *.js) kind=javascript ;; *.wasm) kind=wasm ;; *) kind= ;; esac
+    expect "/$file" 200 "$kind"
+done
+echo '--- headers'
+curl -s -m 15 -D - -o /dev/null "$U/login" | grep -iE '^(HTTP|content-security|x-|strict|referrer|cache|set-cookie)' | sed -E 's/(tme_session|XSRF-TOKEN)=[^;]*/\1=.../' | cut -c1-330
+echo '--- parent site'
+curl -s -m 15 -o /dev/null -w '%{http_code}\n' "$(echo "$U" | sed 's#/tender$##')/"
+[ $bad = 0 ] && echo 'All as expected.'
+exit $bad
