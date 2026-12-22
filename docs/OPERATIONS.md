@@ -39,6 +39,8 @@ sh deploy/install.sh
 sh deploy/check.sh
 ```
 
+The server reads the repository without a password while it is public. After you make it private, add a read-only deploy key: run `ssh-keygen -t ed25519 -f ~/.ssh/tender_deploy` on the server, add the `.pub` file in GitHub under Settings, Deploy keys, and point the remote at `git@github.com:ariflinkon/Tender-Match-Engine.git`.
+
 To go back: `git checkout <older commit>`, then the same two scripts. Migrations do not run backwards by themselves.
 
 ## Cron
