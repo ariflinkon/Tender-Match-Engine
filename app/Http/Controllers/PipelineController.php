@@ -8,6 +8,7 @@ use App\Modules\Companies\CurrentCompany;
 use App\Modules\Pipeline\Calendar;
 use App\Modules\Pipeline\Models\ChecklistItem;
 use App\Modules\Pipeline\Models\TrackedTender;
+use App\Modules\Tenders\Models\Tender;
 use App\Modules\Tenders\TenderPresenter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,12 +44,22 @@ class PipelineController extends Controller
             'team' => $this->access->allows($this->current->get(), 'team_pipeline'),
             'members' => $this->current->get()->users()->get(['users.id', 'name'])->map->only(['id', 'name']),
             'tender' => TenderPresenter::row($item->tender, null, true),
+            'project_url' => $item->outcome === 'won' ? $this->projectUrl($item->tender) : null,
             'item' => [
                 ...$item->only(['id', 'stage', 'owner_id', 'decision', 'decision_reason', 'outcome']), 'security_deadline' => $item->security_deadline?->setTimezone('Asia/Dhaka')->format('Y-m-d\\TH:i'),
                 'notes' => $item->notes->sortByDesc('id')->values()->map(fn ($note): array => ['id' => $note->id, 'body' => $note->body, 'by' => $note->user?->name, 'at' => $note->created_at->toIso8601String()]),
                 'checklist' => $item->checklist->map(fn (ChecklistItem $row): array => ['id' => $row->id, 'label' => $row->label, 'due_on' => $row->due_on?->toDateString(), 'done' => $row->done_at !== null]),
             ],
         ]);
+    }
+
+    /** Opens the form of a new project in GeckoX Site Log with what the notice says. The contract price is not in the notice, so it is left empty. */
+    private function projectUrl(Tender $tender): string
+    {
+        return config('tender.sitelog_url').'/projects?'.http_build_query(array_filter([
+            'new' => '1', 'name_bn' => mb_substr($tender->title, 0, 200), 'client' => mb_substr((string) $tender->office, 0, 200),
+            'location' => $tender->district_text, 'tender' => $tender->external_id,
+        ]), '', '&', PHP_QUERY_RFC3986);
     }
 
     public function update(TrackedTender $item, Request $request): RedirectResponse
