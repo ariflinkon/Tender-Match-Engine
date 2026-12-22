@@ -142,6 +142,10 @@ it('gives the main site the open facts only, and only when the call is signed', 
     $tender = openTender(['title' => 'Road work', 'nature' => 'Goods']);
     openTender(['closes_at' => now()->subDay()]);
     $answer = fromSite('/site/tenders', ['nature' => 'Goods'])->assertOk()->assertJsonPath('total', 1)->assertJsonPath('rows.0.id', $tender->id);
+    $long = openTender(['title' => 'Cylinder transport', 'nature' => 'Physical Services']);
+    $frame = openTender(['title' => 'Paper', 'nature' => 'Goods (Framework Agreement)']);
+    fromSite('/site/tenders', ['nature' => 'Services'])->assertJsonPath('total', 1)->assertJsonPath('rows.0.id', $long->id)->assertJsonPath('rows.0.nature', 'Services');
+    fromSite('/site/tenders', ['nature' => 'Goods'])->assertJsonPath('total', 2)->assertJsonFragment(['id' => $frame->id]);
     expect(array_keys($answer->json('rows.0')))->toBe(['id', 'external_id', 'title', 'nature', 'method', 'district_en', 'district_bn', 'published_at', 'closes_at']);
     fromSite("/site/tenders/{$tender->id}", [])->assertOk()->assertJsonPath('tender.title', 'Road work');
     fromSite('/site/tenders', [], 'wrong')->assertUnauthorized();

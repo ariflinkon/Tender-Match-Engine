@@ -36,7 +36,7 @@ class TenderController extends Controller
         $query = Tender::query()->with(['estimate', 'workTypes'])->select('tenders.*')
             ->leftJoin('match_results', fn ($join) => $join->on('match_results.tender_id', '=', 'tenders.id')->where('match_results.company_id', $current->idOrFail()))
             // Only Works tenders are matched. The full list has the others too.
-            ->when($scope === 'matched' ? 'Works' : ($filters['nature'] ?? null), fn ($q, string $nature) => $nature === 'Services' ? $q->whereNotIn('nature', ['Works', 'Goods']) : $q->where('nature', $nature));
+            ->when($scope === 'matched' ? 'Works' : ($filters['nature'] ?? null), fn ($q, string $nature) => $q->inGroup($nature));
         match ($scope) {
             'closed' => $query->where(fn ($closed) => $closed->where('closes_at', '<=', now())->orWhere('status', '!=', 'Live')),
             default => $query->open(),
@@ -85,7 +85,7 @@ class TenderController extends Controller
     public function show(Tender $tender, CurrentCompany $current, Matcher $matcher, SubmissionGuide $guide): Response
     {
         if ($current->isReadOnly()) {
-            return Inertia::render('tenders/locked', ['tender' => [...$tender->only(['id', 'external_id', 'title', 'nature', 'district_text']), 'closes_at' => $tender->closes_at->toIso8601String()]]);
+            return Inertia::render('tenders/locked', ['tender' => [...$tender->only(['id', 'external_id', 'title', 'district_text']), 'nature' => $tender->group(), 'closes_at' => $tender->closes_at->toIso8601String()]]);
         }
         $company = $current->get();
         $match = $tender->nature === 'Works' && $tender->detail_fetched_at !== null ? $matcher->matchTender($company, $tender) : null;

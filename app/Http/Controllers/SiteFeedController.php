@@ -25,7 +25,7 @@ class SiteFeedController extends Controller
         $like = '%'.addcslashes($data['q'] ?? '', '%_\\').'%';
         $page = Tender::query()->open()
             ->when($data['q'] ?? null, fn ($query, string $text) => $query->where(fn ($any) => $any->whereLike('title', $like)->orWhere('external_id', Money::toEnglishDigits(trim($text)))))
-            ->when($data['nature'] ?? null, fn ($query, string $nature) => $nature === 'Services' ? $query->whereNotIn('nature', ['Works', 'Goods']) : $query->where('nature', $nature))
+            ->when($data['nature'] ?? null, fn ($query, string $nature) => $query->inGroup($nature))
             ->when($data['district'] ?? null, fn ($query, string $code) => $query->where('district_code', $code))
             ->when(($data['sort'] ?? 'closing') === 'newest', fn ($query) => $query->orderByDesc('published_at'), fn ($query) => $query->orderBy('closes_at'))
             ->orderBy('id')->paginate((int) ($data['limit'] ?? 20), page: (int) ($data['page'] ?? 1));
@@ -48,7 +48,7 @@ class SiteFeedController extends Controller
     private function row(Tender $tender, ?District $district): array
     {
         return [
-            ...$tender->only(['id', 'external_id', 'title', 'nature', 'method']), 'district_en' => $district->name_en ?? $tender->district_text, 'district_bn' => $district->name_bn ?? $tender->district_text,
+            ...$tender->only(['id', 'external_id', 'title']), 'nature' => $tender->group(), 'method' => $tender->method, 'district_en' => $district->name_en ?? $tender->district_text, 'district_bn' => $district->name_bn ?? $tender->district_text,
             'published_at' => $tender->published_at?->toIso8601String(), 'closes_at' => $tender->closes_at->toIso8601String(),
         ];
     }

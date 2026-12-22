@@ -16,7 +16,7 @@ final class TenderPresenter
     {
         return [
             'id' => $tender->id, 'external_id' => $tender->external_id, 'title' => $tender->title, 'office' => $tender->office, 'district' => $tender->district_code, 'district_text' => $tender->district_text,
-            'nature' => $tender->nature, 'method' => $tender->method, 'closes_at' => $tender->closes_at->toIso8601String(), 'published_at' => $tender->published_at?->toIso8601String(), 'live' => $tender->status === 'Live' && $tender->closes_at->isFuture(),
+            'nature' => $tender->group(), 'method' => $tender->method, 'closes_at' => $tender->closes_at->toIso8601String(), 'published_at' => $tender->published_at?->toIso8601String(), 'live' => $tender->status === 'Live' && $tender->closes_at->isFuture(),
             'estimate' => $tender->estimate?->amount, 'estimate_confidence' => $tender->estimate->confidence ?? 'unknown', 'amendments' => $tender->amendment_no,
             'work_types' => $tender->workTypes->where('from_category', false)->pluck('work_type_code')->values(),
             'tracked' => $tracked, 'score' => $match?->score, 'verdict' => $match?->verdict, 'reason' => $match?->reason, 'gap' => $match === null ? null : self::biggestGap($match),
