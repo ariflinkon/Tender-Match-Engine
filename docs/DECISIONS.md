@@ -10,3 +10,8 @@
 | 2026-12-22 | Use PHP 8.4 by full path in cron | `/usr/bin/php` is 8.3 and follows the hosting panel setting |
 | 2026-12-22 | Guidance ranges are stored per document type, never shared | e-PW2A differs from e-PW3 on capacity, liquid assets and joint ventures |
 | 2026-12-22 | For e-PW2A turnover, use F from 0.4 to 1.5 and return `NEEDS_DOC` inside that range | The document gives two conflicting ranges, so the wide one avoids a false answer |
+| 2026-12-22 | Each source has its own stop. The BPPA list stays stopped | Approved by the owner after the BPPA page loaded a reCAPTCHA script |
+| 2026-12-22 | A 401 on `robots.txt` alone means "no valid file" and does not trip the collector. A 401 on any data page does | Rule 7 says to obey a valid file if one appears, and the owner knew it returned 401 |
+| 2026-12-22 | The owner told us to complete every phase without waiting between them, push to GitHub and deploy on geckox.net | Message from the owner. The section 4 hard rules still apply |
+| 2026-12-22 | The live app goes on a new subdomain. Existing sites on the account are not touched | The build prompt proposes `tender.geckox.net` |
+| 2026-12-22 | Money uses `brick/math` decimals | Exact arithmetic that does not need the `bcmath` extension |
