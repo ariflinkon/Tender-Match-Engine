@@ -1,0 +1,168 @@
+<?php
+
+namespace App\Modules\Ingestion;
+
+use App\Modules\Alerts\AdminNotifier;
+use App\Modules\Estimates\EstimateResolver;
+use App\Modules\Ingestion\Models\ParseFailure;
+use App\Modules\Ingestion\Models\RawPage;
+use App\Modules\Ingestion\Models\SourceRun;
+use App\Modules\Ingestion\Parsers\NoticeParser;
+use App\Modules\Ingestion\Sources\EgpPublicSource;
+use App\Modules\Tenders\Models\Tender;
+use App\Modules\Tenders\TenderWriter;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Works through a run in short turns, because the host allows no permanent worker.
+ * The scheduler calls work() every minute, and the run's cursor says where to go on.
+ */
+final class Collector
+{
+    public function __construct(
+        private EgpPublicSource $portal,
+        private CircuitBreaker $circuit,
+        private TenderWriter $writer,
+        private EstimateResolver $estimates,
+        private AdminNotifier $admins,
+    ) {}
+
+    /** @param string $kind sweep, light, recheck or amendments */
+    public function start(string $kind): ?SourceRun
+    {
+        if ($this->circuit->state(EgpPublicSource::NAME)->circuit !== 'running' || SourceRun::query()->where('status', 'running')->exists()) {
+            return null;
+        }
+        $cursor = match ($kind) {
+            'sweep', 'light' => ['page' => 1, 'last_page' => config($kind === 'light' ? 'collector.light_pages' : 'collector.max_list_pages'), 'queue' => []],
+            // Tracked tenders and those closing within a week, then nothing else.
+            'recheck' => ['page' => null, 'queue' => Tender::query()->open()->where('source', EgpPublicSource::NAME)->where('nature', 'Works')->where('detail_fetched_at', '<', now()->subHours(12))
+                ->where(fn ($query) => $query->where('closes_at', '<', now()->addDays(7))->orWhereIn('id', DB::table('tracked_tenders')->select('tender_id')))->pluck('external_id')->all()],
+            'amendments' => ['page' => null, 'queue' => Tender::query()->open()->where('source', EgpPublicSource::NAME)->where('nature', 'Works')->where('detail_fetched_at', '<', now()->subDays(2))->pluck('external_id')->all()],
+        };
+
+        return SourceRun::query()->create(['source' => EgpPublicSource::NAME, 'kind' => $kind, 'cursor' => $cursor]);
+    }
+
+    /** One turn of at most the configured seconds. Safe to run twice: a finished item is skipped or gives the same result. */
+    public function work(): void
+    {
+        $run = SourceRun::query()->where('status', 'running')->oldest('id')->first();
+        if ($run === null) {
+            return;
+        }
+        if ($run->created_at->lt(now()->subHours(6))) {
+            $this->finish($run, 'ended', 'Took more than 6 hours');
+
+            return;
+        }
+        $until = now()->addSeconds(config('collector.job_seconds') - config('collector.delay_seconds') - 5);
+        try {
+            while (now()->lt($until)) {
+                if (! $this->step($run)) {
+                    $this->finish($run, 'done');
+
+                    return;
+                }
+            }
+        } catch (CollectorStopped $stop) {
+            $this->finish($run, 'stopped', $stop->getMessage());
+        } catch (CollectorWaiting $wait) {
+            if ($wait->getCode() > count(config('collector.backoff_minutes')) || str_contains($wait->getMessage(), 'daily request cap')) {
+                $this->finish($run, 'ended', $wait->getMessage());
+            }
+        }
+    }
+
+    /** @return bool false when nothing is left */
+    private function step(SourceRun $run): bool
+    {
+        $cursor = $run->cursor;
+        // Details first, so a stop leaves whole tenders behind and not only list rows.
+        if ($cursor['queue'] !== []) {
+            $id = $cursor['queue'][0];
+            try {
+                $this->detail($id);
+                $run->found++;
+            } catch (ParseFailed) {
+                $run->failed++;
+            }
+            array_shift($cursor['queue']);
+            $run->pages++;
+            $run->cursor = $cursor;
+            $run->save();
+
+            return true;
+        }
+        if ($cursor['page'] === null || $cursor['page'] > $cursor['last_page']) {
+            return false;
+        }
+        try {
+            $list = $this->portal->discover($cursor['page']);
+        } catch (ParseFailed) {
+            // A changed list layout would fail on every page, so stop reading it.
+            $run->failed++;
+            $this->finish($run, 'ended', 'The tender list could not be read');
+
+            return true;
+        }
+        $known = 0;
+        foreach ($list['rows'] as $row) {
+            $tender = $this->writer->saveListRow(EgpPublicSource::NAME, $row);
+            $known += $tender->wasRecentlyCreated ? 0 : 1;
+            if ($row['nature'] === 'Works' && $this->writer->looksStale($tender, $row)) {
+                $cursor['queue'][] = $row['external_id'];
+            }
+        }
+        // A page we knew already means the new tenders are done.
+        $reachedKnown = $list['rows'] !== [] && $known === count($list['rows']);
+        $cursor['page'] = $reachedKnown || $cursor['page'] >= $list['total_pages'] ? null : $cursor['page'] + 1;
+        $run->pages++;
+        $run->cursor = $cursor;
+        $run->save();
+
+        return true;
+    }
+
+    public function detail(string $externalId): Tender
+    {
+        $tender = $this->writer->saveNotice(EgpPublicSource::NAME, $this->portal->fetchNotice($externalId), NoticeParser::VERSION);
+        try {
+            $this->estimates->resolve($tender);
+        } catch (ParseFailed) {
+            $this->estimates->resolve($tender, mayFetch: false);
+        }
+
+        return $tender;
+    }
+
+    private function finish(SourceRun $run, string $status, ?string $note = null): void
+    {
+        if ($run->status !== 'running') {
+            return;
+        }
+        $run->update(['status' => $status, 'note' => $note === null ? null : mb_substr($note, 0, 250), 'finished_at' => now()]);
+        if ($run->pages >= 20 && $run->failed / $run->pages > 0.05) {
+            $this->admins->send('অনেক পাতা পড়া যায়নি', "রান {$run->id}: {$run->pages} পাতার মধ্যে {$run->failed}টি পড়া যায়নি।", "parse:{$run->id}");
+        }
+    }
+
+    /** Daily housekeeping and the "no new tenders" alarm. */
+    public function prune(): void
+    {
+        RawPage::query()->where('created_at', '<', now()->subDays(config('collector.raw_page_days')))->delete();
+        ParseFailure::query()->where('created_at', '<', now()->subDays(90))->delete();
+        SourceRun::query()->where('created_at', '<', now()->subDays(90))->delete();
+    }
+
+    public function checkSilence(): void
+    {
+        $state = $this->circuit->state(EgpPublicSource::NAME);
+        $newest = Tender::query()->where('source', EgpPublicSource::NAME)->max('created_at');
+        // Friday and Saturday are the weekend.
+        $isWorkingDay = ! in_array(now('Asia/Dhaka')->dayOfWeek, [5, 6], true);
+        if ($state->circuit === 'running' && $isWorkingDay && $newest !== null && now()->diffInHours($newest, true) > 24) {
+            $this->admins->send('২৪ ঘণ্টায় নতুন টেন্ডার আসেনি', 'সংগ্রহ চালু আছে, কিন্তু নতুন টেন্ডার পাওয়া যাচ্ছে না।', 'silence:'.now()->toDateString());
+        }
+    }
+}

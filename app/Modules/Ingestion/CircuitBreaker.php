@@ -30,7 +30,7 @@ final class CircuitBreaker
     public function open(string $source, string $reason): never
     {
         $this->change($source, 'open', $reason, null);
-        $this->admins->send("সংগ্রহ বন্ধ হয়েছে: $source", "কারণ: $reason। একজন মানুষ চালু না করা পর্যন্ত বন্ধ থাকবে।", "circuit:$source:".now()->timestamp);
+        $this->admins->send("সংগ্রহ বন্ধ হয়েছে: $source", "কারণ: {$reason}। একজন মানুষ চালু না করা পর্যন্ত বন্ধ থাকবে।", "circuit:$source:".now()->timestamp);
 
         throw new CollectorStopped("$source refused: $reason");
     }

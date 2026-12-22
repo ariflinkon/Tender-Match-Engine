@@ -1,0 +1,181 @@
+<?php
+
+use App\Models\User;
+use App\Modules\Ingestion\CaptchaDetector;
+use App\Modules\Ingestion\CircuitBreaker;
+use App\Modules\Ingestion\Collector;
+use App\Modules\Ingestion\CollectorStopped;
+use App\Modules\Ingestion\CollectorWaiting;
+use App\Modules\Ingestion\Models\ParseFailure;
+use App\Modules\Ingestion\Models\RawPage;
+use App\Modules\Ingestion\Models\SourceRun;
+use App\Modules\Ingestion\Parsers\Html;
+use App\Modules\Ingestion\Parsers\ListParser;
+use App\Modules\Ingestion\Parsers\NoticeParser;
+use App\Modules\Ingestion\PortalClient;
+use App\Modules\Ingestion\RobotsRules;
+use App\Modules\Tenders\Models\Tender;
+use App\Modules\Tenders\TenderAmended;
+use Database\Seeders\ReferenceSeeder;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
+
+const LIST_URL = 'https://www.eprocure.gov.bd/TenderDetailsServlet';
+
+beforeEach(function () {
+    $this->travelTo('2026-12-10 06:00:00');
+    $this->seed(ReferenceSeeder::class);
+    Http::preventStrayRequests();
+    Sleep::fake(syncWithCarbon: true);
+});
+
+function portal(array $changes = []): void
+{
+    Http::fake([
+        '*/TenderDetailsServlet' => Http::response($changes['list'] ?? savedPage('list.html')),
+        '*/ViewTender.jsp*' => Http::response($changes['notice'] ?? savedPage('notice.html')),
+        '*/SearchServlet' => Http::response($changes['plan'] ?? savedPage('plan.html')),
+    ]);
+}
+
+function resumeCollector(): void
+{
+    app(CircuitBreaker::class)->resume('egp', 'test', User::factory()->create()->id);
+}
+
+function runCollector(string $kind = 'sweep'): SourceRun
+{
+    $run = app(Collector::class)->start($kind);
+    for ($turn = 0; $turn < 10 && $run->fresh()->status === 'running'; $turn++) {
+        app(Collector::class)->work();
+    }
+
+    return $run->fresh();
+}
+
+function rawText(RawPage $page): string
+{
+    return gzdecode(base64_decode($page->body));
+}
+
+it('A8 stores portal times in UTC', fn () => expect(Html::time('21-Dec-2026 23:00')->toIso8601ZuluString())->toBe('2026-12-21T17:00:00Z')
+    ->and(Html::time('31-Feb-2026 10:00'))->toBeNull());
+
+it('A10 keeps a ministry name with a comma whole', function () {
+    expect(ListParser::parse(savedPage('list.html'))['rows'][0]['ministry'])->toBe('Ministry of Local Government, Rural Development and Co-operatives');
+});
+
+it('reads a notice without the official or contacts', function () {
+    $notice = NoticeParser::parse(savedPage('notice.html'), '900001');
+    expect($notice)->toMatchArray(['nature' => 'Works', 'method' => 'OTM', 'package_no' => 'PKG-01/W_2026', 'security_amount' => '400000', 'duration_months' => 18, 'app_id' => '777001'])
+        ->and(json_encode($notice))->not->toContain('UDAHARON')->not->toContain('01700');
+});
+
+it('starts paused and collects nothing until an admin resumes', function () {
+    portal();
+    expect(app(Collector::class)->start('sweep'))->toBeNull();
+    Http::assertNothingSent();
+});
+
+it('collects a tender with its estimate', function () {
+    portal();
+    resumeCollector();
+    expect(runCollector()->status)->toBe('done');
+    $tender = Tender::query()->where('external_id', '900001')->with(['estimate', 'workTypes', 'lots'])->sole();
+    expect($tender->district_code)->toBe('jashore')
+        ->and($tender->estimate->only(['amount', 'confidence']))->toMatchArray(['confidence' => 'exact'])
+        ->and((float) $tender->estimate->amount)->toBe(17608066.0)
+        ->and($tender->workTypes->where('from_category', false)->pluck('work_type_code')->all())->toBe(['roads'])
+        ->and($tender->lots)->toHaveCount(1)
+        ->and(Tender::query()->where('external_id', '900002')->value('detail_fetched_at'))->toBeNull();
+    Http::assertSentCount(3);
+    Http::assertSent(fn ($request) => str_starts_with($request->header('User-Agent')[0], 'TenderMatchEngine/'));
+});
+
+it('waits at least 3 seconds between requests', function () {
+    portal();
+    resumeCollector();
+    $start = now();
+    runCollector();
+    expect($start->diffInSeconds(now()))->toBeGreaterThanOrEqual(6);
+});
+
+it('A16 records one version and one event for one change', function () {
+    Event::fake([TenderAmended::class]);
+    portal();
+    resumeCollector();
+    runCollector();
+    $changed = str_replace('21-Dec-2026 23:00', '28-Dec-2026 23:00', savedPage('notice.html'));
+    Http::swap(new Illuminate\Http\Client\Factory);
+    portal(['notice' => $changed]);
+    app(Collector::class)->detail('900001');
+    app(Collector::class)->detail('900001');
+    $tender = Tender::query()->where('external_id', '900001')->sole();
+    expect($tender->versions)->toHaveCount(1)
+        ->and($tender->versions[0]->changes)->toBe([['field' => 'closes_at', 'old' => '2026-12-21T17:00:00Z', 'new' => '2026-12-28T17:00:00Z']]);
+    Event::assertDispatchedTimes(TenderAmended::class, 1);
+});
+
+it('stops on a refusal and stays stopped', function (int $status) {
+    Http::fake(['*' => Http::response('', $status, ['Location' => '/Index.jsp'])]);
+    resumeCollector();
+    $run = runCollector();
+    expect($run->status)->toBe('stopped')->and(app(CircuitBreaker::class)->state('egp')->circuit)->toBe('open');
+    $this->travel(3)->days();
+    expect(app(Collector::class)->start('light'))->toBeNull();
+    expect(fn () => app(PortalClient::class)->fetch('egp', LIST_URL, 'list', '1'))->toThrow(CollectorStopped::class);
+    Http::assertSentCount(1);
+})->with([401, 403, 429, 302]);
+
+it('stops on a CAPTCHA outside the login form', function () {
+    portal(['list' => '<div class="g-recaptcha"></div>'.savedPage('list.html')]);
+    resumeCollector();
+    expect(runCollector()->status)->toBe('stopped')
+        ->and(CaptchaDetector::found(savedPage('notice.html')))->toBeFalse();
+});
+
+it('backs off on server errors, then ends the run', function () {
+    Http::fake(['*' => Http::response('', 503)]);
+    resumeCollector();
+    $run = app(Collector::class)->start('sweep');
+    foreach ([1, 5, 15, 60, 60] as $index => $minutes) {
+        app(Collector::class)->work();
+        app(Collector::class)->work();
+        Http::assertSentCount($index + 1);
+        $this->travel($minutes * 60 + 1)->seconds();
+    }
+    expect($run->fresh()->status)->toBe('ended')->and(app(CircuitBreaker::class)->state('egp')->circuit)->toBe('running');
+});
+
+it('stops at the daily cap', function () {
+    config(['collector.daily_cap' => 1]);
+    portal();
+    resumeCollector();
+    $client = app(PortalClient::class);
+    $client->fetch('egp', LIST_URL, 'list', '1');
+    expect(fn () => $client->fetch('egp', LIST_URL, 'list', '2'))->toThrow(CollectorWaiting::class);
+});
+
+it('refuses hosts and paths that are off limits', function (string $url) {
+    resumeCollector();
+    expect(fn () => app(PortalClient::class)->fetch('egp', $url, 'x', 'x'))->toThrow(InvalidArgumentException::class);
+})->with(['https://www.eprocure.gov.bd/LotPckDocs.jsp', 'https://example.com/', 'http://www.eprocure.gov.bd/TenderDetailsServlet', 'https://www.eprocure.gov.bd/resources/common/LotPckDocs.jsp?id=1']);
+
+it('obeys robots.txt when a valid one appears', function () {
+    $robots = "User-agent: *\nDisallow: /resources/\nAllow: /resources/common/\n";
+    expect(RobotsRules::allows($robots, '/resources/x'))->toBeFalse()->and(RobotsRules::allows($robots, '/resources/common/ViewTender.jsp'))->toBeTrue()
+        ->and(RobotsRules::allows(null, '/x'))->toBeTrue()->and(RobotsRules::allows("User-agent: TenderMatchEngine\nDisallow: /", '/x'))->toBeFalse();
+    Http::fake(['*/robots.txt' => Http::response("User-agent: *\nDisallow: /"), '*' => Http::response('x')]);
+    resumeCollector();
+    app(PortalClient::class)->refreshRobots('egp', 'https://www.eprocure.gov.bd/robots.txt');
+    expect(fn () => app(PortalClient::class)->fetch('egp', LIST_URL, 'list', '1'))->toThrow(CollectorStopped::class);
+});
+
+it('keeps going when one notice cannot be read, and keeps the page', function () {
+    portal(['notice' => '<html>new layout</html>']);
+    resumeCollector();
+    $run = runCollector();
+    expect($run->status)->toBe('done')->and($run->failed)->toBe(1)->and(ParseFailure::query()->sole()->reason)->toContain('no external_id')
+        ->and(rawText(RawPage::query()->where('kind', 'notice')->sole()))->toContain('new layout');
+});

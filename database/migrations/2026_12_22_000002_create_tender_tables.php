@@ -181,7 +181,8 @@ return new class extends Migration
             $table->string('source', 20);
             $table->string('kind', 20);
             $table->string('ref', 60)->index();
-            $table->binary('body');
+            // Compressed, then base64, so any database stores it whole.
+            $table->longText('body');
             $table->timestamp('created_at')->index();
         });
 

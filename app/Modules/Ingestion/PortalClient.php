@@ -8,6 +8,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -23,7 +24,7 @@ final class PortalClient
     {
         $host = (string) parse_url($url, PHP_URL_HOST);
         $path = (string) parse_url($url, PHP_URL_PATH);
-        if (! str_starts_with($url, 'https://') || ! in_array($host, config('collector.allowed_hosts'), true) || in_array($path, config('collector.forbidden_paths'), true)) {
+        if (! str_starts_with($url, 'https://') || ! in_array($host, config('collector.allowed_hosts'), true) || Str::contains($path, config('collector.forbidden_paths'), ignoreCase: true)) {
             throw new InvalidArgumentException("The collector may not read $url");
         }
 
@@ -58,7 +59,7 @@ final class PortalClient
             }
             $state->update(['failures' => 0, 'retry_at' => null, 'last_success_at' => now()]);
 
-            return RawPage::query()->create(['source' => $source, 'kind' => $kind, 'ref' => $ref, 'body' => gzencode($body, 9), 'created_at' => now()]);
+            return RawPage::query()->create(['source' => $source, 'kind' => $kind, 'ref' => $ref, 'body' => base64_encode((string) gzencode($body, 9)), 'created_at' => now()]);
         });
     }
 
