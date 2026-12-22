@@ -29,6 +29,13 @@ echo '--- headers'
 curl -s -m 15 -D - -o /dev/null "$U/login" | grep -iE '^(HTTP|content-security|x-|strict|referrer|cache|set-cookie)' | sed -E 's/(tme_session|XSRF-TOKEN)=[^;]*/\1=.../' | cut -c1-330
 echo '--- parent site'
 curl -s -m 15 -o /dev/null -w '%{http_code}\n' "$(echo "$U" | sed 's#/tender$##')/"
+echo '--- a form reaches the app and its database: wants 422 for a made-up account'
+jar=$(mktemp)
+curl -s -m 15 -c "$jar" -o /dev/null "$U/login"
+token=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$jar" | sed 's/%3D/=/g')
+code=$(curl -s -m 15 -b "$jar" -H "X-XSRF-TOKEN: $token" -H 'Accept: application/json' -d 'email=nobody@example.com&password=not-a-real-one' -o /dev/null -w '%{http_code}' "$U/login")
+rm -f "$jar"
+echo "$code"; [ "$code" = 422 ] || bad=1
 echo '--- the app must see each visitor, not the CDN: these two should differ'
 for v in 4 6; do
     curl -$v -s -m 15 -o /dev/null "$U/login"

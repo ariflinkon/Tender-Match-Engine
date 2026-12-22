@@ -346,6 +346,8 @@ async function signIn(page: Page, name: string) {
         $user->update(['current_company_id' => $company->id]);
         app(App\\Modules\\Billing\\Trials::class)->start($company, $user);
     `);
+    // The main site on the same domain sets its own cookie of this name, which must not break our forms.
+    await page.context().addCookies([{ name: 'XSRF-TOKEN', value: 'from-the-main-site', domain: '127.0.0.1', path: '/' }]);
     await page.goto('login');
     await page.getByLabel('ইমেইল').fill(email);
     await page.getByLabel('পাসওয়ার্ড', { exact: true }).fill('long-Test-pass-91');
