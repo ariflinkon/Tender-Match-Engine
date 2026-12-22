@@ -18,9 +18,11 @@ use App\Modules\Ingestion\Parsers\NoticeParser;
 use App\Modules\Ingestion\Sources\EgpPublicSource;
 use App\Modules\Licensing\SyncLicense;
 use App\Modules\Matching\MatchCompany;
+use App\Modules\Tenders\Models\Tender;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Storage;
 
 /*
  * Everything runs inside the scheduler's own process: the host has no permanent worker and shell commands are not relied on.
@@ -120,3 +122,20 @@ Artisan::command('notices:read {files*} {--save}', function (ManualImport $impor
 
     return $failed === 0 ? 0 : 1;
 })->purpose('Read notice pages saved as <id>.html, to check the parser or, with --save, to add them');
+
+Artisan::command('app:status', function (EgpPublicSource $portal): void {
+    $health = $portal->health();
+    $this->table(['', ''], [
+        ['Site', config('app.url').'/'.config('tender.base_path').' ('.app()->environment().', debug '.(config('app.debug') ? 'ON' : 'off').')'],
+        ['PHP, database', PHP_VERSION.', '.DB::connection()->getServerVersion()],
+        ['Collector', $health['circuit'].', '.($health['reason'] ?? 'no reason noted')],
+        ['Open Works tenders', Tender::query()->open()->where('nature', 'Works')->count()],
+        ['Companies, users', Company::query()->count().', '.User::query()->count()],
+        ['Jobs waiting, failed', DB::table('jobs')->count().', '.DB::table('failed_jobs')->count()],
+        ['Mail', config('mail.default')],
+        ['Payment, licence', config('tender.payment_gateway').', '.config('tender.license_provider')],
+        ['Telegram, push, backup key', implode(', ', array_map(fn ($value) => filled($value) ? 'set' : 'missing', [config('tender.telegram.token'), config('tender.push.private_key'), config('tender.backup.key')]))],
+        ['Newest backup', collect(Storage::disk(config('tender.backup.disk'))->files('backups'))->sort()->last() ?? 'none yet'],
+        ['Address seen for the latest visitor', DB::table('sessions')->latest('last_activity')->value('ip_address') ?? 'none yet'],
+    ]);
+})->purpose('One look at how the live app is doing');

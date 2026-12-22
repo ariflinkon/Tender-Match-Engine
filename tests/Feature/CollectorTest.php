@@ -180,3 +180,11 @@ it('keeps going when one notice cannot be read, and keeps the page', function ()
     expect($run->status)->toBe('done')->and($run->failed)->toBe(1)->and(ParseFailure::query()->sole()->reason)->toContain('no external_id')
         ->and(rawText(RawPage::query()->where('kind', 'notice')->sole()))->toContain('new layout');
 });
+
+it('reads a notice whose closing label leaves out the words before it', function () {
+    $html = str_replace(['Tender/Proposal Closing Date', 'Tender/Proposal Opening Date'], ['<!--Proposal --> Closing<br/>Date', 'Opening<br/>Date'], savedPage('notice.html'));
+    $notice = NoticeParser::parse($html, '900001');
+
+    expect($notice['closes_at']->toDateTimeString())->toBe('2026-12-21 17:00:00')
+        ->and($notice['opens_at']->toDateTimeString())->toBe('2026-12-22 05:00:00');
+});
