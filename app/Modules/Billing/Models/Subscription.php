@@ -16,6 +16,7 @@ class Subscription extends Model
             'is_trial' => 'boolean',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
+            'next_starts_at' => 'datetime',
         ];
     }
 

@@ -32,6 +32,7 @@ return new class extends Migration
             $table->foreignId('company_id')->unique()->constrained()->cascadeOnDelete();
             $table->foreignId('plan_id')->constrained();
             $table->foreignId('next_plan_id')->nullable()->constrained('plans');
+            $table->timestamp('next_starts_at')->nullable();
             $table->boolean('is_trial')->default(false);
             $table->timestamp('starts_at');
             $table->timestamp('ends_at')->index();

@@ -2,46 +2,42 @@
 
 namespace App\Http\Middleware;
 
+use App\Modules\Admin\Models\Announcement;
+use App\Modules\Alerts\Models\AlertDelivery;
+use App\Modules\Billing\Access;
+use App\Modules\Companies\CurrentCompany;
+use App\Modules\Tenders\Freshness;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
-    /**
-     * The root template that's loaded on the first page visit.
-     *
-     * @see https://inertiajs.com/server-side-setup#root-template
-     *
-     * @var string
-     */
     protected $rootView = 'app';
 
-    /**
-     * Determines the current asset version.
-     *
-     * @see https://inertiajs.com/asset-versioning
-     */
-    public function version(Request $request): ?string
-    {
-        return parent::version($request);
-    }
-
-    /**
-     * Define the props that are shared by default.
-     *
-     * @see https://inertiajs.com/shared-data
-     *
-     * @return array<string, mixed>
-     */
+    /** @return array<string, mixed> */
     public function share(Request $request): array
     {
+        $user = $request->user();
+        $current = app(CurrentCompany::class);
+
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
-            'auth' => [
-                'user' => $request->user(),
+            'locale' => fn () => app()->getLocale(),
+            'digits' => $user?->digits ?? $request->session()->get('digits', 'bn'),
+            'supportEmail' => config('tender.support_email'),
+            'flash' => fn () => ['success' => $request->session()->get('success'), 'error' => $request->session()->get('error'), 'invite_link' => $request->session()->get('invite_link')],
+            'auth' => ['user' => $user?->only(['id', 'name', 'email', 'phone', 'locale', 'digits', 'email_verified_at'])],
+            // Evaluated when the page renders, after the company is known.
+            'company' => fn () => ($company = $current->get()) === null ? null : [
+                'id' => $company->id, 'name' => $company->name, 'role' => $company->pivot?->role, 'readOnly' => $current->isReadOnly(),
+                'access' => app(Access::class)->summary($company),
+                'all' => $user->companies()->get(['companies.id', 'name'])->map->only(['id', 'name']),
             ],
-            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'unread' => fn () => $current->id() === null ? 0 : AlertDelivery::query()->where(['user_id' => $user->id, 'channel' => 'in_app', 'read_at' => null])->count(),
+            'announcement' => fn () => $user === null ? null : Announcement::query()->where('starts_at', '<=', now())
+                ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', now()))->latest('starts_at')->first(['id', 'title', 'body']),
+            'freshness' => fn () => $current->id() === null ? null : app(Freshness::class)->summary(),
+            'admin' => fn () => $request->routeIs('admin.*') ? $request->user('admin')?->only(['name', 'admin_role']) : null,
         ];
     }
 }

@@ -1,5 +1,10 @@
 <?php
 
+use App\Models\User;
+use App\Modules\Billing\Trials;
+use App\Modules\Companies\Models\Company;
+use App\Modules\Estimates\Models\TenderEstimate;
+use App\Modules\Tenders\Models\Tender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -10,4 +15,35 @@ pest()->extend(TestCase::class)->in('Unit');
 function savedPage(string $name): string
 {
     return file_get_contents(__DIR__.'/Fixtures/'.$name);
+}
+
+/** A verified owner with a company on trial. */
+function companyOwner(array $profile = [], string $role = 'owner'): User
+{
+    $user = User::factory()->create(['phone' => '017'.fake()->unique()->numerify('########')]);
+    $company = Company::query()->create(['name' => fake()->company()]);
+    $company->users()->attach($user, ['role' => $role]);
+    $company->profile()->create($profile);
+    $user->update(['current_company_id' => $company->id]);
+    app(Trials::class)->start($company, $user);
+
+    return $user;
+}
+
+function currentCompanyOf(User $user): Company
+{
+    return Company::query()->findOrFail($user->current_company_id);
+}
+
+/** @param array<string, mixed> $changes */
+function openTender(array $changes = [], ?string $estimate = '240000000'): Tender
+{
+    $tender = Tender::query()->create($changes + [
+        'source' => 'egp', 'external_id' => (string) fake()->unique()->numberBetween(1000000, 9999999), 'nature' => 'Works', 'status' => 'Live', 'title' => 'Improvement of BC road at Sample Ward', 'method' => 'OTM', 'office' => 'LGED, Sample',
+        'closes_at' => now()->addDays(20), 'published_at' => now(), 'district_code' => 'dhaka', 'duration_months' => 18, 'security_amount' => '5000000', 'detail_fetched_at' => now(), 'content_hash' => fake()->sha256(),
+    ]);
+    $tender->workTypes()->create(['work_type_code' => 'roads', 'phrase' => 'road']);
+    TenderEstimate::query()->create(['tender_id' => $tender->id, 'amount' => $estimate, 'confidence' => $estimate === null ? 'unknown' : 'exact']);
+
+    return $tender;
 }

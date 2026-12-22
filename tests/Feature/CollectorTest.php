@@ -17,6 +17,7 @@ use App\Modules\Ingestion\RobotsRules;
 use App\Modules\Tenders\Models\Tender;
 use App\Modules\Tenders\TenderAmended;
 use Database\Seeders\ReferenceSeeder;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -107,7 +108,7 @@ it('A16 records one version and one event for one change', function () {
     resumeCollector();
     runCollector();
     $changed = str_replace('21-Dec-2026 23:00', '28-Dec-2026 23:00', savedPage('notice.html'));
-    Http::swap(new Illuminate\Http\Client\Factory);
+    Http::swap(new Factory);
     portal(['notice' => $changed]);
     app(Collector::class)->detail('900001');
     app(Collector::class)->detail('900001');

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * True when a page shows a CAPTCHA challenge.
  *

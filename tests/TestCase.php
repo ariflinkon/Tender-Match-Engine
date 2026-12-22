@@ -3,14 +3,23 @@
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Http;
 use Laravel\Fortify\Features;
 
 abstract class TestCase extends BaseTestCase
 {
-    protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        // No test may reach e-GP, BPPA, a gateway or the licence server.
+        Http::preventStrayRequests();
+    }
+
+    protected function skipUnlessFortifyHas(string $feature): void
     {
         if (! Features::enabled($feature)) {
-            $this->markTestSkipped($message ?? "Fortify feature [{$feature}] is not enabled.");
+            $this->markTestSkipped("Fortify feature [$feature] is off.");
         }
     }
 }

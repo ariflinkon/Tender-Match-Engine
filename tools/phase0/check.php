@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Phase 0 access check. CLI only. Reads public pages, one at a time.
  *
@@ -13,12 +14,11 @@
  * file that only a person may clear. Each site stops on its own (approved by the
  * owner on 22 Dec 2026).
  */
-
 if (PHP_SAPI !== 'cli' || $argc < 4) {
     exit("Usage: php check.php <plan.json> <output-dir> <request-cap>\n");
 }
 
-require __DIR__ . '/captcha.php';
+require __DIR__.'/captcha.php';
 
 const USER_AGENT = 'TenderMatchEngine/0.1 (feasibility check; +https://geckox.net; support@geckox.net)';
 const ALLOWED_HOSTS = ['www.eprocure.gov.bd', 'www.bppa.gov.bd', 'bppa.gov.bd'];
@@ -28,12 +28,12 @@ const TIMEOUT_SECONDS = 60;
 
 [, $planFile, $outDir, $cap] = $argv;
 $plan = json_decode(file_get_contents($planFile), true, 512, JSON_THROW_ON_ERROR);
-if (!is_dir($outDir)) {
+if (! is_dir($outDir)) {
     mkdir($outDir, 0700, true);
 }
 
 $lock = fopen("$outDir/lock", 'c');
-if (!flock($lock, LOCK_EX | LOCK_NB)) {
+if (! flock($lock, LOCK_EX | LOCK_NB)) {
     exit("Another run is active.\n");
 }
 
@@ -47,18 +47,18 @@ foreach ($plan as $request) {
     }
     $host = parse_url($request['url'], PHP_URL_HOST);
     $path = parse_url($request['url'], PHP_URL_PATH);
-    if (!in_array($host, ALLOWED_HOSTS, true) || in_array($path, FORBIDDEN_PATHS, true)) {
+    if (! in_array($host, ALLOWED_HOSTS, true) || in_array($path, FORBIDDEN_PATHS, true)) {
         exit("Refused by allow-list: {$request['url']}\n");
     }
     if (file_exists("$outDir/STOPPED-$host")) {
-        exit("$host stopped earlier: " . file_get_contents("$outDir/STOPPED-$host") . "\n");
+        exit("$host stopped earlier: ".file_get_contents("$outDir/STOPPED-$host")."\n");
     }
 
     // Before every request, including the first, so separate runs are spaced too.
     usleep((MIN_DELAY_SECONDS * 1000 + random_int(0, 1500)) * 1000);
 
     $headers = ['Accept: text/html,application/xhtml+xml,*/*;q=0.8', 'Accept-Language: en'];
-    if (!empty($request['xhr'])) {
+    if (! empty($request['xhr'])) {
         $headers[] = 'X-Requested-With: XMLHttpRequest';
     }
     $curl = curl_init($request['url']);
@@ -107,7 +107,7 @@ foreach ($plan as $request) {
         'location' => $location,
         'error' => $error,
         'stop' => $stop,
-    ], JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND);
+    ], JSON_UNESCAPED_SLASHES)."\n", FILE_APPEND);
 
     if ($stop !== null) {
         file_put_contents("$outDir/STOPPED-$host", "{$request['name']}: $stop");

@@ -9,6 +9,7 @@ use App\Modules\Ingestion\Sources\EgpPublicSource;
 use App\Modules\Matching\Engine\Formulas;
 use App\Modules\Tenders\Models\Tender;
 use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
 
 /** Finds the official estimate of a tender in the annual procurement plan. */
 final class EstimateResolver
@@ -79,7 +80,7 @@ final class EstimateResolver
     /** Bangladesh's financial year runs from July to June. */
     public static function financialYear(\DateTimeInterface $date): string
     {
-        $local = \Carbon\CarbonImmutable::instance($date)->setTimezone('Asia/Dhaka');
+        $local = CarbonImmutable::instance($date)->setTimezone('Asia/Dhaka');
         $start = $local->month >= 7 ? $local->year : $local->year - 1;
 
         return $start.'-'.($start + 1);

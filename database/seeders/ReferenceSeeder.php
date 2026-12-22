@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Modules\Documents\StdDefinitions;
 use App\Modules\Matching\Engine\Guidance;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -176,7 +177,7 @@ class ReferenceSeeder extends Seeder
                     continue;
                 }
                 $id = DB::table('std_templates')->insertGetId(['code' => $code, 'name' => $code, 'active_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
-                DB::table('std_template_versions')->insert(['std_template_id' => $id, 'version' => 1, 'definition' => json_encode(['guidance' => $rules]), 'created_at' => now(), 'updated_at' => now()]);
+                DB::table('std_template_versions')->insert(['std_template_id' => $id, 'version' => 1, 'definition' => json_encode(['guidance' => $rules, 'fields' => StdDefinitions::fields()[$code]]), 'created_at' => now(), 'updated_at' => now()]);
             }
             foreach (self::PLANS as $sort => [$code, $name, $price, $features]) {
                 if (DB::table('plans')->where('code', $code)->exists()) {
