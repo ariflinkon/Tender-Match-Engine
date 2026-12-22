@@ -7,7 +7,7 @@ same=0; wrong=0
 for file in "$1"/fx-notice-*.html; do
     id=$(basename "$file" .html | sed 's/fx-notice-//')
     flat=$(tr -d '\r\n\t' < "$file" | sed 's/<!--[^>]*-->//g; s/  */ /g')
-    after() { echo "$flat" | grep -oE "$1[^0-9]{0,80}[0-9]{2}-[A-Z][a-z]{2}-[0-9]{4} [0-9:]{5}" | head -1 | grep -oE '[0-9]{2}-[A-Z][a-z]{2}-[0-9]{4} [0-9:]{5}$'; }
+    after() { echo "$flat" | grep -oE "$1[^-]{0,80}[0-9]{2}-[A-Z][a-z]{2}-[0-9]{4} [0-9:]{5}" | head -1 | grep -oE '[0-9]{2}-[A-Z][a-z]{2}-[0-9]{4} [0-9:]{5}$'; }
     closing=$(after 'Closing ?<br ?/?>Date and Time')
     utc=$(TZ=UTC date -d "$(echo "$closing" | tr '-' ' ') +0600" '+%Y-%m-%d %H:%M')
     office=$(echo "$flat" | grep -oE 'Procuring Entity Name ?:[^/]*/td> ?<td[^>]*>[^<]*' | head -1 | sed 's/.*>//; s/^ *//; s/ *$//; s/&amp;/\&/g')

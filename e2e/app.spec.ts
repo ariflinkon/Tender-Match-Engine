@@ -270,6 +270,7 @@ for (const theme of ['light', 'dark'] as const) {
         }
         for (const path of [
             '',
+            'preview',
             'demo',
             'dashboard',
             'tenders?scope=all',

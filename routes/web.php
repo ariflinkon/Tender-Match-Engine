@@ -21,6 +21,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'home'])->name('home');
 Route::inertia('demo', 'public/demo')->name('demo');
+if (app()->isLocal()) {
+    Route::inertia('preview', 'preview')->name('preview');
+}
 Route::get('page/{slug}', [PublicController::class, 'page'])->whereIn('slug', PublicController::PAGES)->name('page');
 Route::post('language', [PublicController::class, 'language'])->name('language');
 Route::get('app.webmanifest', [PublicController::class, 'manifest'])->name('manifest');
