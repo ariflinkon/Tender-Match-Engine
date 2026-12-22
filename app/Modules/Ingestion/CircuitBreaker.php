@@ -35,7 +35,7 @@ final class CircuitBreaker
         throw new CollectorStopped("$source refused: $reason");
     }
 
-    public function pause(string $source, string $reason, int $userId): void
+    public function pause(string $source, string $reason, ?int $userId): void
     {
         $this->change($source, 'paused', $reason, $userId);
     }

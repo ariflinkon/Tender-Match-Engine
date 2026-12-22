@@ -47,7 +47,7 @@ class OperationsController extends Controller
     public function switchCollector(Request $request, CircuitBreaker $circuit): RedirectResponse
     {
         $data = $request->validate(['action' => 'required|in:pause,resume', 'reason' => 'required|string|min:5|max:250']);
-        $circuit->{$data['action']}(EgpPublicSource::NAME, $data['reason'], $request->user('admin')->id);
+        $circuit->{$data['action']}(EgpPublicSource::NAME, $data['reason'], $request->user('admin')?->id);
 
         return back()->with('success', __('app.saved'));
     }

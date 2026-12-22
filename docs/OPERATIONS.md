@@ -16,7 +16,9 @@ In every command below, `php` means `/opt/alt/php84/usr/bin/php`, run inside the
 
 Administrators of geckox.net can open this area, and nobody else.
 
-1. Sign in to the main admin at `geckox.net/panel` and open the tender link in its menu.
+Daily work (collector, data quality, rules, reports, companies, notices) is also in the main admin: Products, Tender Match Engine. The steps below open the protected area, which also has customers' own data and the security log.
+
+1. Sign in to the main admin at `geckox.net/panel` and open Products, Tender Match Engine, Settings, "Open the protected area".
 2. The first time, scan the QR code with an authenticator app and enter the code.
 
 `php artisan admin:list` shows who has access. Someone who lost the phone: `php artisan admin:reset-code <id>`.

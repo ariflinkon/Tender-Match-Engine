@@ -35,3 +35,4 @@
 | 2026-12-22 | Goods and services tenders are listed, and only Works are matched | The list already brings them, and the matching rules are for construction |
 | 2026-12-22 | The list of papers and steps is general guidance in our own words, without clause numbers, and says the tender document decides | No invented requirements |
 | 2026-12-22 | An older account here joins a geckox.net account only when that email is verified there | Otherwise anyone could take over an account by typing its email |
+| 2026-12-22 | The main admin of geckox.net works the collector, data quality, rules, reports, companies and notices through signed calls (`POST site/admin/*`), without the phone code. Customers' own data and the security log stay behind the code at `/tender/admin` | The owner wants everything of a project done from its settings page. This narrows the earlier row about the phone code. Every change needs a reason and is logged with the admin's name |
