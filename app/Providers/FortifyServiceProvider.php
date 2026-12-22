@@ -65,6 +65,8 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
             'status' => $request->session()->get('status'),
+            // Without a mail account no link can go out, so the page must not say that one did.
+            'mailReady' => ! app()->isProduction() || config('mail.default') !== 'log',
         ]));
 
         Fortify::registerView(fn () => Inertia::render('auth/register', [

@@ -296,6 +296,7 @@ export default {
     'auth.use_recovery': 'No phone? Use a recovery code',
     'auth.verify': 'Verify your email',
     'auth.verify_again': 'Send the link again',
+    'auth.verify_manual': 'We cannot send emails yet. To open your account, write to {email}',
     'auth.verify_help': 'If nothing arrives, check your spam folder or write to {email}',
     'auth.verify_note': 'We sent a link to {email}. Open it to continue.',
     'auth.verify_sent': 'A new link is on its way.',

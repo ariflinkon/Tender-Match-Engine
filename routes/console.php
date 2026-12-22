@@ -12,6 +12,9 @@ use App\Modules\Ingestion\CircuitBreaker;
 use App\Modules\Ingestion\Collector;
 use App\Modules\Ingestion\CollectorStopped;
 use App\Modules\Ingestion\CollectorWaiting;
+use App\Modules\Ingestion\ManualImport;
+use App\Modules\Ingestion\ParseFailed;
+use App\Modules\Ingestion\Parsers\NoticeParser;
 use App\Modules\Ingestion\Sources\EgpPublicSource;
 use App\Modules\Licensing\SyncLicense;
 use App\Modules\Matching\MatchCompany;
@@ -95,3 +98,25 @@ Artisan::command('backup:restore {file} {--force}', function (Backup $backup, st
 
     return 0;
 })->purpose('Restore an encrypted backup');
+
+Artisan::command('notices:read {files*} {--save}', function (ManualImport $import): int {
+    $failed = 0;
+    foreach ($this->argument('files') as $file) {
+        $html = (string) file_get_contents($file);
+        preg_match('/(\d+)\.html$/', $file, $id);
+        try {
+            $notice = NoticeParser::parse($html, $id[1] ?? '');
+            if ($this->option('save')) {
+                $import->notice($html);
+            }
+            $this->line(json_encode([...array_map(fn ($value) => $value instanceof DateTimeInterface ? $value->format('Y-m-d H:i') : $value,
+                collect($notice)->only(['external_id', 'nature', 'status', 'method', 'office', 'district_text', 'closes_at', 'security_amount', 'duration_months', 'amendment_no'])->all()), 'lots' => count($notice['lots'])], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        } catch (ParseFailed $error) {
+            $failed++;
+            $this->error("$file: {$error->getMessage()}");
+        }
+    }
+    $this->info(count($this->argument('files'))." read, $failed failed.");
+
+    return $failed === 0 ? 0 : 1;
+})->purpose('Read notice pages saved as <id>.html, to check the parser or, with --save, to add them');
