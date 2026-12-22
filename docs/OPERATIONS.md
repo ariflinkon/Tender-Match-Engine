@@ -12,16 +12,24 @@ Address: https://geckox.net/tender
 
 In every command below, `php` means `/opt/alt/php84/usr/bin/php`, run inside the app folder.
 
-## Become the first admin
+## Open the data admin
 
-1. Sign up at `/tender/register`.
-2. On the server: `php artisan admin:grant your@email super_admin`. This also verifies the email.
-3. Sign in, open Settings, Account, and turn on the two-step code.
-4. Open `/tender/admin` and sign in with the password and the code.
+Administrators of geckox.net can open this area, and nobody else.
+
+1. Sign in to the main admin at `geckox.net/panel` and open the tender link in its menu.
+2. The first time, scan the QR code with an authenticator app and enter the code.
+
+`php artisan admin:list` shows who has access. Someone who lost the phone: `php artisan admin:reset-code <id>`.
+
+## How it hangs together with geckox.net
+
+Accounts, packages, coupons, orders, payments and invoices are on geckox.net, and the License Panel keeps the term of each licence. This app asks geckox.net what a customer may use: when they sign in, every 15 minutes while they work, and for everyone at 06:05 and 08:50. The contract is `docs/online-tools.md` in the Business Hub repository.
+
+`GECKOX_TOOL_SECRET` in this `.env` must equal `TENDER_TOOL_SECRET` in the `.env` of geckox.net. To change it, set both and run `php artisan config:cache` in both apps. If they differ, nobody can sign in and the free preview is empty.
 
 ## Start collecting tenders
 
-Admin, Collector, write a reason, press Start. It then runs by itself: new tenders at 09:00, 15:00 and 21:00 Bangladesh time, and a full pass at 00:30. To change the daytime checks, set `COLLECTOR_LIGHT_TIMES=09:00,15:00,21:00` in `.env` and run `php artisan config:cache`.
+Admin, Collector, write a reason, press Start. From the server: `php artisan collector:start --reason="who decided and why"`, which refuses if the portal had blocked us. It then runs by itself: new tenders at 09:00, 15:00 and 21:00 Bangladesh time, and a full pass at 00:30. To change the daytime checks, set `COLLECTOR_LIGHT_TIMES=09:00,15:00,21:00` in `.env` and run `php artisan config:cache`.
 
 It stops itself on a 401, 403, 429, CAPTCHA or login redirect on a data page, and stays stopped. Read the reason and look at the portal in your own browser before you start it again. Never work around a block.
 
@@ -60,4 +68,5 @@ One encrypted file each night at 02:30 in `storage/app/private/backups`, kept fo
 | Collector `open` | Read the reason in Admin. A person decides |
 | Failed jobs above 0 | `php artisan queue:failed`, fix, then `php artisan queue:retry all` |
 | Unread pages above 5% | The portal changed its layout. Correct the parser and raise its `VERSION` |
-| A user cannot verify the email | Admin, Customers, the company, Verify |
+| `geckox.net … secret MISSING` | Set the shared secret, see above |
+| A customer paid but still sees the old plan | Admin, Customers, the company, "Check the package again" |

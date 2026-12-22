@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Modules\Billing\Access;
 use App\Modules\Companies\CurrentCompany;
+use App\Modules\Site\Entitlements;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -11,7 +12,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** Sets the company for this request from the user's memberships, and blocks changes when access is read-only. */
 class RequireCompany
 {
-    public function __construct(private CurrentCompany $current, private Access $access) {}
+    public function __construct(private CurrentCompany $current, private Access $access, private Entitlements $entitlements) {}
 
     public function handle(Request $request, Closure $next, string $mode = ''): Response
     {
@@ -19,6 +20,9 @@ class RequireCompany
         $company = $user->companies()->find($user->current_company_id) ?? $user->companies()->first();
         if ($company === null) {
             return redirect()->route('companies.create');
+        }
+        if ($request->isMethodSafe() && ($owner = $company->users()->wherePivot('role', 'owner')->first()) !== null) {
+            $this->entitlements->refresh($owner);
         }
         $readOnly = $company->suspended_at !== null || ! $this->access->canWrite($company);
         $this->current->set($company, $readOnly);

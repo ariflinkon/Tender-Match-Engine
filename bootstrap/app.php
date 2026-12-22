@@ -8,7 +8,6 @@ use App\Http\Middleware\RequireCompany;
 use App\Http\Middleware\RequireCompanyRole;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
-use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -34,10 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->alias(['company' => RequireCompany::class, 'role' => RequireCompanyRole::class, 'admin' => AdminAccess::class]);
         // The company must be known before route models load, because their queries depend on it.
-        $middleware->prependToPriorityList(SubstituteBindings::class, EnsureEmailIsVerified::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, RequireCompany::class);
-        $middleware->validateCsrfTokens(except: ['*ipn/eps', '*telegram/webhook']);
-        $middleware->redirectGuestsTo(fn (Request $request): string => $request->routeIs('admin.*') ? route('admin.login') : route('login'));
+        $middleware->validateCsrfTokens(except: ['*telegram/webhook', '*site/tenders', '*site/tenders/*']);
+        $middleware->redirectGuestsTo(fn (Request $request): string => $request->routeIs('admin.*') ? route('admin.sign-in') : route('login'));
         $middleware->redirectUsersTo(fn (): string => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {

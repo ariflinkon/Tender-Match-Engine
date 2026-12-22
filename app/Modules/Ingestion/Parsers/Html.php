@@ -62,6 +62,17 @@ final class Html
         return array_values(array_filter($clean, fn (?string $piece): bool => $piece !== null && $piece !== ''));
     }
 
+    /** The text of a cell with a semicolon where one paragraph, list item or row ends, so sentences do not run together. */
+    public static function blocks(?DOMNode $node): string
+    {
+        $text = '';
+        foreach ($node->childNodes ?? [] as $child) {
+            $text .= $child->nodeType === XML_TEXT_NODE ? $child->textContent : ' '.self::blocks($child).(in_array($child->nodeName, ['p', 'li', 'tr', 'div'], true) ? '; ' : ' ');
+        }
+
+        return mb_substr(str_replace("\u{00a0}", ' ', $text), 0, 20000);
+    }
+
     /** Portal times are Bangladesh Standard Time. They are stored in UTC. */
     public static function time(string $text): ?CarbonImmutable
     {

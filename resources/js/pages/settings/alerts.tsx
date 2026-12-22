@@ -119,7 +119,7 @@ export default function AlertSettings({ rules, push, telegram }: Props) {
                 ) : !telegram.allowed ? (
                     <Notice>
                         {t('alerts.telegram_plan')}{' '}
-                        <Link className="link" href={to('/billing')}>
+                        <Link className="link" href={to('/plan')}>
                             {t('nav.billing')}
                         </Link>
                     </Notice>

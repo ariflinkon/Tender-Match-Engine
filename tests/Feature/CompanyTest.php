@@ -21,31 +21,19 @@ use Illuminate\Support\Facades\URL;
 
 beforeEach(fn () => $this->seed(ReferenceSeeder::class));
 
-it('takes a new user from sign up to a company on trial', function () {
-    $this->post('/register', ['name' => 'Test User', 'email' => 'user@example.com', 'phone' => '01712345678', 'password' => 'long-password-1', 'password_confirmation' => 'long-password-1'])->assertRedirect('/dashboard');
-    $user = User::query()->sole();
-    $this->get('/dashboard')->assertRedirect(route('verification.notice'));
-    $this->get(URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]))->assertRedirect();
-    $this->get('/dashboard')->assertRedirect(route('companies.create'));
-    $this->post('/companies', ['name' => 'মেসার্স নমুনা', 'phone' => '০১৭১২৩৪৫৬৭৮', 'bin' => '000123456-0101'])->assertRedirect(route('profile.show'));
+it('starts with three answers and shows matches at once', function () {
+    openTender();
+    $user = User::factory()->create(['geckox_id' => 5, 'access' => null]);
+    $this->actingAs($user)->get('/dashboard')->assertRedirect(route('companies.create'));
+    $this->get('/companies/new')->assertRedirect('https://geckox.net/tools/geckox-tender/plans');
+    $user->forceFill(['access' => ['license' => 'LIC-1', 'plan' => 'pro', 'trial' => true, 'starts_at' => time(), 'ends_at' => time() + 7 * 86400, 'active' => true]])->save();
+    $this->get('/companies/new')->assertInertia(fn ($page) => $page->component('companies/create')->where('first', true)->has('workTypes')->has('districts'));
+    $this->post('/companies', ['name' => 'মেসার্স নমুনা'])->assertSessionHasErrors(['work_types', 'districts']);
+    $this->post('/companies', ['name' => 'মেসার্স নমুনা', 'work_types' => ['roads'], 'districts' => ['dhaka']])->assertRedirect(route('dashboard'));
     $subscription = Subscription::query()->sole();
-    expect($subscription->is_trial)->toBeTrue()->and((int) round(now()->diffInDays($subscription->ends_at)))->toBe(14)->and($user->fresh()->phone)->toBe('01712345678');
+    expect($subscription->is_trial)->toBeTrue()->and((int) round(now()->diffInDays($subscription->ends_at)))->toBe(7)->and(DB::table('match_results')->count())->toBe(1);
     $this->get('/dashboard')->assertOk();
-});
-
-it('gives one trial per company', function (array $second) {
-    $first = User::factory()->create();
-    $this->actingAs($first)->post('/companies', ['name' => 'A', 'phone' => '01712345678', 'bin' => '000123456-0101']);
-    $this->actingAs(User::factory()->create())->post('/companies', ['name' => 'B', ...$second]);
-    expect(Subscription::query()->count())->toBe(1);
-})->with([[['phone' => '+8801712345678']], [['phone' => '01812345678', 'bin' => '000 123 456 0101']]]);
-
-it('ends a trial when a used BIN is added later', function () {
-    $this->actingAs(User::factory()->create())->post('/companies', ['name' => 'A', 'phone' => '01712345678', 'bin' => '000123456-0101']);
-    $second = User::factory()->create();
-    $this->actingAs($second)->post('/companies', ['name' => 'B', 'phone' => '01812345678']);
-    $this->patch('/profile', ['bin' => '0001234560101']);
-    expect(Company::query()->where('name', 'B')->sole()->subscription->ends_at->isFuture())->toBeFalse();
+    $this->post('/companies', ['name' => 'Second', 'work_types' => ['roads'], 'districts' => ['dhaka']])->assertSessionHasErrors('name');
 });
 
 it('invites a teammate, who joins with that role', function () {
@@ -56,7 +44,7 @@ it('invites a teammate, who joins with that role', function () {
     $this->actingAs($mate = User::factory()->create(['email' => 'mate@example.com']))->post($link)->assertRedirect(route('dashboard'));
     expect($mate->companies()->sole()->pivot->role)->toBe('member')->and(Invitation::query()->withoutGlobalScopes()->count())->toBe(0);
     $this->get('/profile')->assertForbidden();
-    $this->get('/billing')->assertForbidden();
+    $this->get('/plan')->assertForbidden();
     $this->get('/team')->assertForbidden();
 });
 
@@ -94,14 +82,21 @@ it('keeps vault files private and behind short links', function () {
 
 it('goes read-only after the grace days, and keeps the data', function () {
     $user = companyOwner();
-    $this->actingAs($user)->travel(16)->days();
+    Subscription::query()->update(['is_trial' => false]);
+    $this->actingAs($user)->travel(9)->days();
     $this->post('/profile/equipment', ['type' => 'Mixer', 'quantity' => 1, 'ownership' => 'owned'])->assertSessionMissing('error');
     $this->travel(2)->days();
     $this->post('/profile/equipment', ['type' => 'Roller', 'quantity' => 1, 'ownership' => 'owned'])->assertSessionHas('error');
     expect(DB::table('equipment')->count())->toBe(1);
     $this->get('/profile')->assertOk();
-    $this->get('/billing')->assertOk();
+    $this->get('/plan')->assertOk();
     $this->get('/settings/export')->assertOk()->assertSee('Mixer');
+    $this->get('/tenders/'.openTender()->id)->assertInertia(fn ($page) => $page->component('tenders/locked')->missing('tender.security_amount'));
+});
+
+it('ends a trial without extra days', function () {
+    $this->actingAs(companyOwner())->travel(8)->days();
+    $this->post('/profile/equipment', ['type' => 'Mixer', 'quantity' => 1, 'ownership' => 'owned'])->assertSessionHas('error');
 });
 
 it('has no customer route that reaches another company', function () {
@@ -117,14 +112,14 @@ it('has no customer route that reaches another company', function () {
             'analysis' => $analysis->id, 'pipeline' => $tracked->id, 'task' => $tracked->checklist()->create(['label' => 'x'])->id,
             'filter' => SavedFilter::query()->create(['user_id' => $other->id, 'name' => 'x', 'filters' => []])->id,
             'invitation' => Invitation::query()->create(['email' => 'x@example.com', 'token_hash' => 'x', 'expires_at' => now()->addDay()])->id,
-            'company' => $other->current_company_id, 'user' => $other->id, 'payment' => 1, 'invoice' => 1,
+            'company' => $other->current_company_id, 'user' => $other->id,
         ];
     });
     $this->actingAs(companyOwner());
     $checked = 0;
     foreach (Route::getRoutes() as $route) {
         $names = array_diff($route->parameterNames(), ['section', 'tender']);
-        if ($names === [] || ! in_array('verified', $route->middleware(), true) || str_starts_with((string) $route->getName(), 'invitations.')) {
+        if ($names === [] || ! in_array('auth', $route->middleware(), true) || str_starts_with((string) $route->getName(), 'invitations.')) {
             continue;
         }
         $params = [];
@@ -156,8 +151,9 @@ it('returns nothing from customer tables without a company', function () {
 
 it('deletes an account and what the company entered', function () {
     $user = companyOwner(['tin' => '1']);
-    $this->actingAs($user)->delete('/settings/account', ['current_password' => 'password'])->assertRedirect(route('home'));
-    expect(DB::table('company_profiles')->count())->toBe(0)->and($user->fresh()->email)->toStartWith('deleted-');
+    $this->actingAs($user)->delete('/settings/account', ['confirm' => 'other@example.com'])->assertSessionHasErrors('confirm');
+    $this->delete('/settings/account', ['confirm' => $user->email])->assertRedirect('https://geckox.net/account');
+    expect(DB::table('company_profiles')->count())->toBe(0)->and($user->fresh()->email)->toStartWith('deleted-')->and($user->fresh()->geckox_id)->toBeNull();
     $this->assertGuest();
 });
 

@@ -31,6 +31,8 @@ class DemoSeeder extends Seeder
             $tender->workTypes()->create(['work_type_code' => $type, 'phrase' => $type]);
             TenderEstimate::query()->create(['tender_id' => $tender->id, 'amount' => $estimate, 'confidence' => $estimate === null ? 'unknown' : 'exact']);
         }
+        // Two of the figures are written in the notice of the first one, as many real notices do.
+        Tender::query()->where('external_id', '9000001')->first()->update(['notice_figures' => [['key' => 'turnover', 'value' => '18000000', 'excerpt' => 'উদাহরণ'], ['key' => 'experience_years', 'value' => '5', 'excerpt' => 'উদাহরণ']]]);
         Tender::query()->where('external_id', '9000001')->first()->versions()->create(['version' => 1, 'changes' => [['field' => 'closes_at', 'old' => now()->addDays(9)->toIso8601ZuluString(), 'new' => now()->addDays(12)->toIso8601ZuluString()]]]);
     }
 }

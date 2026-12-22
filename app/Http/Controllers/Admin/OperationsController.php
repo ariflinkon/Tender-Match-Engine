@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\Admin\Models\AuditLog;
-use App\Modules\Billing\Models\Payment;
 use App\Modules\Billing\Models\Subscription;
 use App\Modules\Ingestion\CircuitBreaker;
 use App\Modules\Ingestion\Collector;
@@ -28,13 +27,10 @@ class OperationsController extends Controller
 {
     public function overview(EgpPublicSource $portal): Response
     {
-        $month = now('Asia/Dhaka')->startOfMonth()->utc();
-
         return Inertia::render('admin/overview', [
             'stats' => [
                 'trials_new' => Subscription::query()->where('is_trial', true)->where('starts_at', '>', now()->subWeek())->count(),
                 'plans_active' => Subscription::query()->where('is_trial', false)->where('ends_at', '>', now())->count(),
-                'revenue_month' => (string) Payment::query()->where('status', 'paid')->where('paid_at', '>=', $month)->sum('amount'),
                 'expiring_soon' => Subscription::query()->whereBetween('ends_at', [now(), now()->addDays(7)])->count(),
                 'tenders_open' => Tender::query()->open()->where('nature', 'Works')->count(),
                 'reports_open' => MatchResult::query()->withoutGlobalScopes()->whereNotNull('reported_at')->whereNull('report_closed_at')->count(),
@@ -140,7 +136,7 @@ class OperationsController extends Controller
     public function security(Request $request): Response
     {
         return Inertia::render('admin/security', [
-            'admins' => User::query()->whereNotNull('admin_role')->get(['id', 'name', 'email', 'admin_role', 'two_factor_confirmed_at']),
+            'admins' => User::query()->whereNotNull('admin_role')->get(['id', 'name', 'email', 'two_factor_confirmed_at']),
             'log' => AuditLog::query()->when($request->query('event'), fn ($query, string $event) => $query->where('event', 'like', addcslashes($event, '%_\\').'%'))->latest('id')->paginate(50)->withQueryString(),
             'event' => $request->query('event', ''),
         ]);

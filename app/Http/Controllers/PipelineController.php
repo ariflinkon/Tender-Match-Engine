@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Modules\Admin\AuditLogger;
 use App\Modules\Billing\Access;
 use App\Modules\Companies\CurrentCompany;
+use App\Modules\Pipeline\Calendar;
 use App\Modules\Pipeline\Models\ChecklistItem;
 use App\Modules\Pipeline\Models\TrackedTender;
 use App\Modules\Tenders\TenderPresenter;
@@ -28,6 +29,7 @@ class PipelineController extends Controller
             'items' => TrackedTender::query()->with(['tender.estimate', 'tender.workTypes', 'owner:id,name'])->latest('id')->limit(300)->get()->map(fn (TrackedTender $item): array => [
                 ...$item->only(['id', 'stage', 'decision', 'outcome']), 'security_deadline' => $item->security_deadline?->toIso8601String(), 'owner' => $item->owner?->name, 'tender' => TenderPresenter::row($item->tender, null, true),
             ]),
+            'calendar' => route('calendar.feed', ['user' => auth()->id(), 'key' => Calendar::key(auth()->user())]),
             'canExport' => $this->access->allows($this->current->get(), 'export'),
         ]);
     }

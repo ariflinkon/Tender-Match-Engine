@@ -1,13 +1,12 @@
 import { Head, router } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
-import { Form } from '@/components/form';
-import { Button, Dialog, Pages, Section, Table, Tag, Title } from '@/components/ui';
+import { Button, Pages, Section, Table, Tag, Title } from '@/components/ui';
 import { useText } from '@/lib/i18n';
 import { to } from '@/lib/path';
 import type { Page } from '@/types';
 
 interface Props {
-    admins: { id: number; name: string; email: string; admin_role: string; two_factor_confirmed_at: string | null }[];
+    admins: { id: number; name: string; email: string; two_factor_confirmed_at: string | null }[];
     log: Page<{
         id: number;
         user_id: number | null;
@@ -20,12 +19,9 @@ interface Props {
     event: string;
 }
 
-const ROLES = ['super_admin', 'support', 'data_editor', 'finance'];
-
 export default function Security({ admins, log, event }: Props) {
-    const { t, label, time } = useText();
+    const { t, time } = useText();
     const [text, setText] = useState(event);
-    const [editing, setEditing] = useState<Props['admins'][number] | null>(null);
     const search = (submit: FormEvent) => {
         submit.preventDefault();
         router.get(to('/admin/security'), text ? { event: text } : {});
@@ -37,11 +33,10 @@ export default function Security({ admins, log, event }: Props) {
             <Title>{t('admin.security')}</Title>
             <Section title={t('admin.staff')} note={t('admin.staff_note')}>
                 <Table
-                    head={[t('auth.name'), t('auth.email'), t('team.role'), t('auth.two_factor'), '']}
+                    head={[t('auth.name'), t('auth.email'), t('admin.code_title')]}
                     rows={admins.map((admin) => [
                         admin.name,
                         admin.email,
-                        label('admin_role', admin.admin_role),
                         admin.two_factor_confirmed_at ? (
                             <Tag key="two" tone="good">
                                 {t('common.yes')}
@@ -51,9 +46,6 @@ export default function Security({ admins, log, event }: Props) {
                                 {t('common.no')}
                             </Tag>
                         ),
-                        <Button key="edit" look="quiet" onClick={() => setEditing(admin)}>
-                            {t('common.edit')}
-                        </Button>,
                     ])}
                 />
             </Section>
@@ -86,26 +78,6 @@ export default function Security({ admins, log, event }: Props) {
                 />
                 <Pages page={log} />
             </Section>
-            <Dialog title={editing?.name ?? ''} open={editing !== null} onClose={() => setEditing(null)}>
-                {editing && (
-                    <Form
-                        action={`/admin/users/${editing.id}/role`}
-                        values={{ admin_role: editing.admin_role }}
-                        fields={[
-                            {
-                                name: 'admin_role',
-                                label: t('team.role'),
-                                type: 'select',
-                                optional: true,
-                                options: ROLES.map((value) => ({ value, label: label('admin_role', value) })),
-                                hint: t('admin.role_empty'),
-                            },
-                            { name: 'reason', label: t('admin.reason') },
-                        ]}
-                        onDone={() => setEditing(null)}
-                    />
-                )}
-            </Dialog>
         </>
     );
 }

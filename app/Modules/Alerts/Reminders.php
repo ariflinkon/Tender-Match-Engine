@@ -39,7 +39,7 @@ final class Reminders
         foreach ([7, 3, 1] as $days) {
             Subscription::query()->with('company')->whereBetween('ends_at', [now()->addDays($days - 1), now()->addDays($days)])->each(
                 fn (Subscription $subscription) => $this->alerts->send($subscription->company, 'billing', "{$subscription->ends_at->timestamp}:$days",
-                    ['days' => $days, 'date' => $subscription->ends_at->toIso8601String()], route('billing.index')),
+                    ['days' => $days, 'date' => $subscription->ends_at->toIso8601String()], route('plan')),
             );
         }
     }

@@ -7,7 +7,6 @@ use App\Modules\Alerts\DailyBrief;
 use App\Modules\Alerts\DeliverAlerts;
 use App\Modules\Alerts\Reminders;
 use App\Modules\Billing\Access;
-use App\Modules\Billing\Payments;
 use App\Modules\Companies\Models\Company;
 use App\Modules\Ingestion\CircuitBreaker;
 use App\Modules\Ingestion\Collector;
@@ -17,8 +16,8 @@ use App\Modules\Ingestion\ManualImport;
 use App\Modules\Ingestion\ParseFailed;
 use App\Modules\Ingestion\Parsers\NoticeParser;
 use App\Modules\Ingestion\Sources\EgpPublicSource;
-use App\Modules\Licensing\SyncLicense;
 use App\Modules\Matching\MatchCompany;
+use App\Modules\Site\Entitlements;
 use App\Modules\Tenders\Models\Tender;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +47,10 @@ Schedule::call(function (EgpPublicSource $portal, CircuitBreaker $circuit): void
     }
 })->name('robots')->timezone($dhaka)->dailyAt('00:20');
 
+// Who still has a package, before the matching and the reminders.
+foreach (['06:05', '08:50'] as $time) {
+    Schedule::call(fn (Entitlements $entitlements) => $entitlements->refreshAll())->name("access-$time")->timezone($dhaka)->dailyAt($time);
+}
 Schedule::call($matchAll)->name('match')->timezone($dhaka)->dailyAt('06:15');
 Schedule::call($matchAll)->name('match-day')->timezone($dhaka)->hourlyAt(40)->between('08:00', '23:50');
 Schedule::call(fn (DailyBrief $brief) => $brief->sendAll())->name('brief')->timezone($dhaka)->dailyAt('07:00');
@@ -66,25 +69,22 @@ Schedule::call(function (Collector $collector): void {
 Schedule::call(fn (Backup $backup) => $backup->run())->name('backup')->timezone($dhaka)->dailyAt('02:30')->when(fn () => filled(config('tender.backup.key')));
 Schedule::call(fn (Collector $collector) => $collector->checkSilence())->name('silence')->timezone($dhaka)->dailyAt('10:00');
 
-Schedule::call(fn (Payments $payments) => $payments->recheckPending())->name('payments')->everyFifteenMinutes();
-Schedule::call(fn (Payments $payments) => $payments->applyPlanChanges())->name('plan-changes')->hourly();
-Schedule::call(fn () => SyncLicense::reconcile())->name('licences')->timezone($dhaka)->dailyAt('04:30');
-
 Schedule::call(fn (DeliverAlerts $alerts) => $alerts->run(15))->name('deliver')->everyMinute()->withoutOverlapping(5);
 Schedule::call(fn (Collector $collector) => $collector->work())->name('collect')->everyMinute()->withoutOverlapping(5);
 
-Artisan::command('admin:grant {email} {role=super_admin}', function (string $email, string $role): int {
-    $user = User::query()->where('email', strtolower($email))->first();
-    if ($user === null || ! in_array($role, ['super_admin', 'support', 'data_editor', 'finance'], true)) {
-        $this->error('No such user, or no such role.');
+Artisan::command('admin:reset-code {id}', function (AuditLogger $audit, int $id): int {
+    $user = User::query()->whereNotNull('admin_role')->find($id);
+    if ($user === null) {
+        $this->error('No such administrator. php artisan admin:list shows them.');
 
         return 1;
     }
-    $user->forceFill(['admin_role' => $role, 'email_verified_at' => $user->email_verified_at ?? now()])->save();
-    $this->info("{$user->name} is now $role. They must turn on two-factor sign-in before the admin panel opens.");
+    $user->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null])->save();
+    $audit->record('admin.code_reset', [], $user->id);
+    $this->info('Done. The next visit to the admin area shows a new QR code.');
 
     return 0;
-})->purpose('Give an existing user an admin role');
+})->purpose('For an administrator who lost the phone with the two-step code');
 
 Artisan::command('vapid:keys', function (): void {
     $key = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
@@ -136,31 +136,34 @@ Artisan::command('app:status', function (EgpPublicSource $portal): void {
         ['Companies, users', Company::query()->count().', '.User::query()->count()],
         ['Jobs waiting, failed', DB::table('jobs')->count().', '.DB::table('failed_jobs')->count()],
         ['Mail', config('mail.default')],
-        ['Payment, licence', config('tender.payment_gateway').', '.config('tender.license_provider')],
+        ['geckox.net', config('tender.site.url').', secret '.(filled(config('tender.site.secret')) ? 'set' : 'MISSING: nobody can sign in')],
         ['Telegram, push, backup key', implode(', ', array_map(fn ($value) => filled($value) ? 'set' : 'missing', [config('tender.telegram.token'), config('tender.push.private_key'), config('tender.backup.key')]))],
         ['Newest backup', collect(Storage::disk(config('tender.backup.disk'))->files('backups'))->sort()->last() ?? 'none yet'],
         ['Address seen for the latest visitor', DB::table('sessions')->latest('last_activity')->value('ip_address') ?? 'none yet'],
     ]);
 })->purpose('One look at how the live app is doing');
 
-Artisan::command('admin:candidates', function (): void {
-    $this->table(['ID', 'Name', 'Email', 'Signed up (UTC)', 'Role'], User::query()->latest('id')->limit(10)->get()->map(fn (User $user): array => [
-        $user->id, $user->name, preg_replace('/^(.{3}).*(.{3}@)/', '$1...$2', $user->email), $user->created_at->toDateTimeString(), $user->admin_role ?? '-',
-    ]));
-})->purpose('The newest accounts with part of the email hidden, to tell whose is whose before admin:grant');
+Artisan::command('admin:list', function (): void {
+    $this->table(['ID', 'Name', 'Two-step code'], User::query()->whereNotNull('admin_role')->get()->map(fn (User $user): array => [$user->id, $user->name, $user->two_factor_confirmed_at === null ? 'not set up' : 'on']));
+})->purpose('Who can open the admin area');
 
-Artisan::command('user:fix-domain {id} {email}', function (AuditLogger $audit, int $id, string $email): int {
-    $email = strtolower($email);
-    $user = User::query()->find($id);
-    // Only the part after the @ may differ, so this can never hand an account to someone else.
-    if ($user === null || filter_var($email, FILTER_VALIDATE_EMAIL) === false || strstr($user->email, '@', true) !== strstr($email, '@', true) || User::query()->where('email', $email)->exists()) {
-        $this->error('No such user, the names before the @ differ, or the address is taken. Nothing changed.');
+Artisan::command('collector:start {source=egp} {--reason=}', function (CircuitBreaker $circuit, Collector $collector, string $source): int {
+    $reason = trim((string) $this->option('reason'));
+    if ($source !== EgpPublicSource::NAME || mb_strlen($reason) < 5) {
+        $this->error('Only egp can be started, and it needs --reason="who decided and why".');
 
         return 1;
     }
-    $user->forceFill(['email' => $email])->save();
-    $audit->record('user.email_domain_fixed', [], $user->id);
-    $this->info('Corrected.');
+    $state = $circuit->state($source);
+    // A refusal by the portal is for a person to look at in the admin area first.
+    if ($state->circuit === 'open') {
+        $this->error("The portal refused before: {$state->reason}. Read it in Admin, Collector, and start it there.");
+
+        return 1;
+    }
+    $circuit->resume($source, $reason, null);
+    $run = $collector->start('light');
+    $this->info('Collecting is on.'.($run === null ? '' : " Run {$run->id} begins within a minute."));
 
     return 0;
-})->purpose('Correct a mistyped email domain, after the owner of the account confirms it');
+})->purpose('Start collecting on the owner\'s word');

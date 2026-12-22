@@ -17,5 +17,10 @@ export default defineConfig({
     build: { assetsInlineLimit: 0 },
     test: { include: ['resources/js/**/*.test.ts'] },
     lint: { ignorePatterns: ['public/**', 'vendor/**', 'resources/js/worker/**'] },
-    fmt: { printWidth: 140, tabWidth: 4, singleQuote: true, ignorePatterns: ['composer.json', 'public/**', 'vendor/**', '**/*.md'] },
+    fmt: {
+        printWidth: 140,
+        tabWidth: 4,
+        singleQuote: true,
+        ignorePatterns: ['**/*.json', '**/*.md', '**/*.yml', 'public/**', 'vendor/**', 'tests/Fixtures/**'],
+    },
 });

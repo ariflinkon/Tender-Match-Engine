@@ -1,7 +1,8 @@
 <?php
 
 use App\Models\User;
-use App\Modules\Billing\Trials;
+use App\Modules\Billing\Models\Plan;
+use App\Modules\Billing\Models\Subscription;
 use App\Modules\Companies\Models\Company;
 use App\Modules\Estimates\Models\TenderEstimate;
 use App\Modules\Tenders\Models\Tender;
@@ -17,15 +18,15 @@ function savedPage(string $name): string
     return file_get_contents(__DIR__.'/Fixtures/'.$name);
 }
 
-/** A verified owner with a company on trial. */
+/** An owner with a company on the 7-day trial of the Pro plan. */
 function companyOwner(array $profile = [], string $role = 'owner'): User
 {
-    $user = User::factory()->create(['phone' => '017'.fake()->unique()->numerify('########')]);
+    $user = User::factory()->create(['geckox_id' => fake()->unique()->numberBetween(1, 999999), 'phone' => '017'.fake()->unique()->numerify('########')]);
     $company = Company::query()->create(['name' => fake()->company()]);
     $company->users()->attach($user, ['role' => $role]);
     $company->profile()->create($profile);
     $user->update(['current_company_id' => $company->id]);
-    app(Trials::class)->start($company, $user);
+    Subscription::query()->create(['company_id' => $company->id, 'plan_id' => Plan::query()->where('code', 'pro')->value('id'), 'is_trial' => true, 'starts_at' => now(), 'ends_at' => now()->addDays(7)]);
 
     return $user;
 }

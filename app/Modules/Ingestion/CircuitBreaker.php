@@ -40,7 +40,7 @@ final class CircuitBreaker
         $this->change($source, 'paused', $reason, $userId);
     }
 
-    public function resume(string $source, string $reason, int $userId): void
+    public function resume(string $source, string $reason, ?int $userId): void
     {
         $this->change($source, 'running', $reason, $userId);
         $this->state($source)->update(['failures' => 0, 'retry_at' => null]);

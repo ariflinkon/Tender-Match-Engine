@@ -6,10 +6,9 @@ import { to } from '@/lib/path';
 
 interface Props {
     announcements: { id: number; title: string; body: string; starts_at: string; ends_at: string | null }[];
-    pages: { slug: string; title: string; body: string }[];
 }
 
-export default function Content({ announcements, pages }: Props) {
+export default function Content({ announcements }: Props) {
     const { t, date } = useText();
 
     return (
@@ -46,28 +45,6 @@ export default function Content({ announcements, pages }: Props) {
                             { name: 'ends_at', label: t('billing.ends'), type: 'date', optional: true },
                         ]}
                     />
-                </div>
-            </Section>
-            <Section title={t('admin.public_pages')} note={t('admin.public_pages_note')}>
-                <div className="sheet divide-y divide-line">
-                    {pages.map((page) => (
-                        <details key={page.slug}>
-                            <summary className="min-h-12 cursor-pointer px-4 py-3">
-                                <strong className="font-semibold">{page.title}</strong> <span className="text-soft">{page.slug}</span>
-                            </summary>
-                            <div className="px-4 pb-5">
-                                <Form
-                                    action={`/admin/content/pages/${page.slug}`}
-                                    method="put"
-                                    values={{ title: page.title, body: page.body }}
-                                    fields={[
-                                        { name: 'title', label: t('tender.title') },
-                                        { name: 'body', label: t('admin.text'), type: 'textarea', rows: 16 },
-                                    ]}
-                                />
-                            </div>
-                        </details>
-                    ))}
                 </div>
             </Section>
         </>

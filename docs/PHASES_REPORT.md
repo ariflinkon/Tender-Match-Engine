@@ -2,6 +2,18 @@
 
 22 December 2026. The owner asked for every phase in one go, so this is one report. Phase 0 has its own: [PHASE0_REPORT.md](PHASE0_REPORT.md).
 
+## Joining geckox.net, 22 December 2026
+
+Built: one account and one checkout with geckox.net, a product page and free preview there, a panel for customers in the GeckoX style, a start with three answers, eligibility figures read from the notice, a list of papers and steps on every tender, a private calendar, and a data admin opened from the main admin. The sign-up, payment, coupon and legal pages here are gone.
+
+```
+php artisan test                Tests: 130 passed (679 assertions)
+npm test                        Tests: 14 passed (14)
+npx playwright test             all pass on phone and desktop. OCR runs on desktop only
+```
+
+Both sites were also run together by hand: sign in, start, packages, sign out of both, and the admin area refusing a customer. Not done: a real EPS purchase, and the reading of figures on many live notices. The numbers below are from before this change.
+
 ## Test results
 
 ```

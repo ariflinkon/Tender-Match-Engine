@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Modules\Billing\Trials;
 use App\Modules\Companies\Completeness;
 use App\Modules\Companies\CurrentCompany;
 use App\Modules\Companies\MoneyInput;
@@ -35,7 +34,7 @@ class ProfileController extends Controller
     }
 
     /** Each part of the guided setup posts only its own fields, so every step saves by itself. */
-    public function update(Request $request, Trials $trials): RedirectResponse
+    public function update(Request $request): RedirectResponse
     {
         $money = ['sometimes', 'nullable', new MoneyInput];
         $rules = [
@@ -49,11 +48,8 @@ class ProfileController extends Controller
         ];
         $data = ProfileSections::clean($request->validate($rules), $rules);
         $company = $this->current->get();
-        $company->update(array_intersect_key($data, array_flip(['name', 'name_en'])) + (array_key_exists('bin', $data) ? ['bin_hash' => Trials::binHash($data['bin'])] : []));
+        $company->update(array_intersect_key($data, array_flip(['name', 'name_en'])));
         $company->profile()->updateOrCreate([], array_diff_key($data, array_flip(['name', 'name_en'])));
-        if (array_key_exists('bin', $data)) {
-            $trials->recheck($company);
-        }
 
         return $this->changed();
     }

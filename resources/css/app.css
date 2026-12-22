@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/outfit/wght.css';
 @import '@fontsource-variable/anek-bangla/wght.css';
 @import '@fontsource-variable/noto-sans-bengali/wght.css';
 
@@ -8,52 +9,56 @@
 
 /* Colours are set once per theme and named by what they mean. */
 :root {
-    --paper: #f6f8f5;
+    --paper: #f4f7f1;
     --sheet: #ffffff;
-    --sunk: #ebf0ec;
-    --ink: #0e2a2b;
-    --soft: #48605f;
-    --line: #d5ddd8;
-    --edge: #7d918d;
-    --teal: #0f766e;
+    --sunk: #edf2e9;
+    --ink: #0b0d0c;
+    --soft: #55605b;
+    --line: #e1e7de;
+    --edge: #83928a;
+    --teal: #2a4e45;
     --on-teal: #ffffff;
-    --gecko: #178a5c;
-    --good: #0f6b46;
-    --gap: #b45309;
+    --gecko: #3f8f6c;
+    --lime: #d8ff85;
+    --good: #14683f;
+    --gap: #a34a05;
     --gap-wash: #fdf1e3;
     --stop: #b42318;
     --stop-wash: #fdecea;
-    --good-wash: #e4f3ec;
-    --note-wash: #e3f0ef;
-    --rail: #0e2a2b;
+    --good-wash: #e4f4e3;
+    --note-wash: #eaf1ea;
+    --rail: #0a211f;
+    --lift: 0 1px 2px rgb(10 33 31 / 0.04), 0 10px 28px -18px rgb(10 33 31 / 0.22);
     color-scheme: light;
 }
 
 .dark {
-    --paper: #0b1c1d;
-    --sheet: #102728;
-    --sunk: #173233;
-    --ink: #e8f0ec;
-    --soft: #a5bab6;
-    --line: #274344;
-    --edge: #6d8885;
-    --teal: #4fc3b5;
-    --on-teal: #06201f;
-    --gecko: #35b57f;
-    --good: #63d3a1;
+    --paper: #081715;
+    --sheet: #0e2421;
+    --sunk: #16312d;
+    --ink: #edf3ea;
+    --soft: #a9bab2;
+    --line: #213f3a;
+    --edge: #6f8880;
+    --teal: #b9e36a;
+    --on-teal: #0a211f;
+    --gecko: #57b98c;
+    --lime: #d8ff85;
+    --good: #84dba6;
     --gap: #f0a657;
     --gap-wash: #382711;
     --stop: #f7968c;
     --stop-wash: #3c1a17;
     --good-wash: #123527;
-    --note-wash: #123334;
-    --rail: #071314;
+    --note-wash: #15332e;
+    --rail: #05110f;
+    --lift: none;
     color-scheme: dark;
 }
 
 @theme inline {
-    --font-sans: 'Noto Sans Bengali Variable', system-ui, sans-serif;
-    --font-display: 'Anek Bangla Variable', 'Noto Sans Bengali Variable', system-ui, sans-serif;
+    --font-sans: 'Outfit Variable', 'Noto Sans Bengali Variable', system-ui, sans-serif;
+    --font-display: 'Outfit Variable', 'Anek Bangla Variable', 'Noto Sans Bengali Variable', system-ui, sans-serif;
     --color-paper: var(--paper);
     --color-sheet: var(--sheet);
     --color-sunk: var(--sunk);
@@ -64,6 +69,7 @@
     --color-teal: var(--teal);
     --color-on-teal: var(--on-teal);
     --color-gecko: var(--gecko);
+    --color-lime: var(--lime);
     --color-good: var(--good);
     --color-gap: var(--gap);
     --color-gap-wash: var(--gap-wash);
@@ -112,12 +118,13 @@
 @layer components {
     .sheet {
         @apply border border-line bg-sheet;
-        border-radius: 6px;
+        border-radius: 16px;
+        box-shadow: var(--lift);
     }
 
     .field {
         @apply min-h-12 w-full min-w-0 border border-edge bg-sheet px-3 py-2 text-ink placeholder:text-soft;
-        border-radius: 6px;
+        border-radius: 10px;
     }
 
     .field[aria-invalid='true'] {
@@ -126,6 +133,14 @@
 
     .link {
         @apply font-medium text-teal underline decoration-1 underline-offset-4 hover:decoration-2;
+    }
+
+    /* The dark panels: the side menu and the greeting */
+    .deep {
+        background:
+            radial-gradient(60rem 30rem at 110% -20%, rgb(216 255 133 / 0.13), transparent 60%),
+            radial-gradient(40rem 24rem at -10% 120%, rgb(63 143 108 / 0.28), transparent 60%), var(--rail);
+        color: #edf3ea;
     }
 
     /* The missing part of a gap bar */

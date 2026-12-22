@@ -13,7 +13,7 @@ use DOMXPath;
  */
 final class NoticeParser
 {
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     /** Consultant and quotation notices word some labels differently, so each field lists what it may be called. */
     private const LABELS = [
@@ -102,6 +102,8 @@ final class NoticeParser
             'valid_until' => $text('valid_until') === null ? null : Html::date($text('valid_until')),
             // A short excerpt only. The full text stays on the official page.
             'eligibility_excerpt' => self::withoutContacts($text('eligibility', 600)),
+            // The figures come from the whole text, which is not kept.
+            'notice_figures' => array_map(fn (array $figure): array => ['excerpt' => self::withoutContacts($figure['excerpt'])] + $figure, NoticeFigures::read(Html::blocks($value('eligibility')))) ?: null,
             'document_price' => self::money($text('document_price')),
             // Bids are per lot, so the first lot stands for a multi-lot tender only when there is one.
             'security_amount' => count($lots) === 1 ? (array_values($securities)[0] ?? null) : null,
