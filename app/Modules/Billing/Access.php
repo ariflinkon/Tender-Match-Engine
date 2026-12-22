@@ -18,7 +18,8 @@ final class Access
         return match (true) {
             $subscription === null => 'read_only',
             $subscription->ends_at->isFuture() => $subscription->is_trial ? 'trial' : 'active',
-            $subscription->ends_at->addDays(config('tender.grace_days'))->isFuture() => 'grace',
+            // The extra days are for paying customers. A trial ends when it ends.
+            ! $subscription->is_trial && $subscription->ends_at->addDays(config('tender.grace_days'))->isFuture() => 'grace',
             default => 'read_only',
         };
     }

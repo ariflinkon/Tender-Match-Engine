@@ -6,17 +6,27 @@ import { useText } from '@/lib/i18n';
 import { to } from '@/lib/path';
 import type { Shared } from '@/types';
 
-export function Brand({ small }: { small?: boolean }) {
+/** The mark of geckox.net with the name of this tool. */
+export function Brand() {
     return (
-        <span className="inline-flex items-center gap-2.5 font-display leading-tight font-bold">
-            <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden>
-                <path d="M16 1.5 28.6 8.75v14.5L16 30.5 3.4 23.25V8.75Z" fill="#178A5C" />
-                <path d="M16 1.5 28.6 8.75 16 16Z" fill="#0F766E" />
-                <path d="M16 16 28.6 8.75v14.5Z" fill="#149074" />
-                <path d="M8.5 13h15M8.5 19h9" stroke="#fff" strokeWidth="2.6" />
-                <path d="M21 16v6" stroke="#fff" strokeWidth="2.6" />
+        <span className="inline-flex items-center gap-3">
+            <svg viewBox="0 0 40 40" className="size-10 shrink-0" aria-hidden>
+                <rect width="40" height="40" rx="11" fill="#2A4E45" />
+                <path d="M12 11 L28 29" stroke="#fff" strokeWidth="4.2" strokeLinecap="round" />
+                <path
+                    d="M28 11 C 22 17, 19 20, 15.5 24.5 C 13.6 27, 14.6 30.2, 17.6 29.6"
+                    fill="none"
+                    stroke="#D8FF85"
+                    strokeWidth="4.2"
+                    strokeLinecap="round"
+                />
             </svg>
-            <span className={small ? 'text-base' : 'text-lg'}>Tender Match Engine</span>
+            <span className="grid font-display leading-tight">
+                <span className="text-xl font-bold tracking-tight">
+                    Gecko<span className="text-lime">X</span>
+                </span>
+                <span className="text-sm opacity-80">Tender Match Engine</span>
+            </span>
         </span>
     );
 }
@@ -29,7 +39,7 @@ export function LanguageButton() {
             type="button"
             lang={locale === 'bn' ? 'en' : 'bn'}
             onClick={() => router.post(to('/language'), { locale: locale === 'bn' ? 'en' : 'bn' }, { preserveScroll: true })}
-            className="min-h-11 rounded px-3 font-medium hover:bg-current/10"
+            className="min-h-11 rounded-lg px-3 font-medium hover:bg-current/10"
         >
             {locale === 'bn' ? 'English' : 'বাংলা'}
         </button>
@@ -52,7 +62,7 @@ export function ThemeButton() {
             type="button"
             onClick={change}
             aria-label={t(dark ? 'theme.light' : 'theme.dark')}
-            className="inline-flex size-11 items-center justify-center rounded hover:bg-current/10"
+            className="inline-flex size-11 items-center justify-center rounded-lg hover:bg-current/10"
         >
             <Icon className="size-5" aria-hidden />
         </button>

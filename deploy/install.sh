@@ -27,7 +27,7 @@ mkdir -p "$WEB"
 touch "$WEB/.tender-match-engine"
 # Old build files stay for a while, for pages that are still open.
 for item in build ocr pdf; do cp -R "public/$item" "$WEB/"; done
-cp public/favicon.svg public/icon-192.png public/icon-512.png public/social.png "$WEB/"
+cp public/favicon.svg public/icon-192.png public/icon-512.png "$WEB/"
 cp deploy/public/index.php deploy/public/.htaccess "$WEB/"
 find "$WEB/build" -type f -mtime +30 -delete
 chmod 600 .env

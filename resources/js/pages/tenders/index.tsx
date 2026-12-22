@@ -37,6 +37,16 @@ export default function Tenders({ rows, filters, saved, districts, workTypes }: 
     };
     const options = (group: string, codes: string[]) => codes.map((value) => ({ value, label: label(group, value) }));
     const fields: Field[] = [
+        ...(filters.scope === 'matched' || filters.scope === undefined
+            ? []
+            : [
+                  {
+                      name: 'nature',
+                      label: t('fact.nature'),
+                      type: 'select' as const,
+                      options: options('nature', ['Works', 'Goods', 'Services']),
+                  },
+              ]),
         {
             name: 'work_type',
             label: t('filter.work_type'),
@@ -78,14 +88,14 @@ export default function Tenders({ rows, filters, saved, districts, workTypes }: 
                     {t('data.stale')}
                 </Notice>
             )}
-            <nav className="-mx-4 mb-4 flex overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0" aria-label={t('filter.scope')}>
+            <nav className="mb-4 flex gap-1 overflow-x-auto rounded-2xl bg-sunk p-1.5" aria-label={t('filter.scope')}>
                 {SCOPES.map((scope) => (
                     <button
                         key={scope}
                         type="button"
                         aria-current={filters.scope === scope ? 'page' : undefined}
                         onClick={() => go({ ...filters, scope, sort: '' })}
-                        className="-mb-px min-h-11 border-b-3 border-transparent px-4 font-medium whitespace-nowrap text-soft aria-[current=page]:border-teal aria-[current=page]:text-ink"
+                        className="min-h-11 flex-1 rounded-xl px-4 font-medium whitespace-nowrap text-soft hover:text-ink aria-[current=page]:bg-sheet aria-[current=page]:text-ink aria-[current=page]:shadow-sm"
                     >
                         {t(`scope.${scope}`)}
                     </button>

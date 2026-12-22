@@ -27,6 +27,7 @@ class Tender extends Model
             'security_last_at' => 'datetime',
             'detail_fetched_at' => 'datetime',
             'valid_until' => 'date:Y-m-d',
+            'notice_figures' => 'array',
         ];
     }
 

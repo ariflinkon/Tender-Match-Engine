@@ -1,6 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { CalendarPlus } from 'lucide-react';
+import { useState } from 'react';
 import { Estimate } from '@/components/tender';
-import { ButtonAnchor, ButtonLink, Empty, Section, Tag, Title } from '@/components/ui';
+import { Button, ButtonAnchor, ButtonLink, Dialog, Empty, Section, Tag, Title } from '@/components/ui';
 import { useText } from '@/lib/i18n';
 import { to } from '@/lib/path';
 import type { TenderRow } from '@/types';
@@ -15,8 +17,21 @@ interface Item {
     tender: TenderRow;
 }
 
-export default function Pipeline({ stages, items, canExport }: { stages: string[]; items: Item[]; canExport: boolean }) {
+export default function Pipeline({
+    stages,
+    items,
+    calendar,
+    canExport,
+}: {
+    stages: string[];
+    items: Item[];
+    calendar: string;
+    canExport: boolean;
+}) {
     const { t, label, time, left } = useText();
+    const [open, setOpen] = useState(false);
+    const [copied, setCopied] = useState(false);
+    const webcal = calendar.replace(/^https?:/, 'webcal:');
 
     return (
         <>
@@ -24,12 +39,17 @@ export default function Pipeline({ stages, items, canExport }: { stages: string[
             <Title
                 note={t('pipeline.note')}
                 actions={
-                    canExport &&
-                    items.length > 0 && (
-                        <ButtonAnchor look="plain" href={to('/pipeline/export')}>
-                            {t('pipeline.export')}
-                        </ButtonAnchor>
-                    )
+                    <>
+                        <Button look="plain" onClick={() => setOpen(true)}>
+                            <CalendarPlus className="size-5" aria-hidden />
+                            {t('calendar.link')}
+                        </Button>
+                        {canExport && items.length > 0 && (
+                            <ButtonAnchor look="plain" href={to('/pipeline/export')}>
+                                {t('pipeline.export')}
+                            </ButtonAnchor>
+                        )}
+                    </>
                 }
             >
                 {t('nav.pipeline')}
@@ -95,6 +115,36 @@ export default function Pipeline({ stages, items, canExport }: { stages: string[
                         </Section>
                     ))
             )}
+            <Dialog title={t('calendar.link')} open={open} onClose={() => setOpen(false)}>
+                <p className="mb-4">{t('calendar.note')}</p>
+                <input
+                    className="field mb-3"
+                    readOnly
+                    aria-label={t('calendar.address')}
+                    value={calendar}
+                    onFocus={(event) => event.target.select()}
+                />
+                <div className="flex flex-wrap gap-2">
+                    <Button onClick={() => void navigator.clipboard.writeText(calendar).then(() => setCopied(true))}>
+                        {t(copied ? 'calendar.copied' : 'calendar.copy')}
+                    </Button>
+                    <ButtonAnchor
+                        look="plain"
+                        href={`https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        Google Calendar
+                    </ButtonAnchor>
+                    <ButtonAnchor look="plain" href={webcal}>
+                        {t('calendar.phone')}
+                    </ButtonAnchor>
+                </div>
+                <p className="mt-5 text-sm text-soft">{t('calendar.private')}</p>
+                <Button look="quiet" className="-ml-4" onClick={() => router.post(to('/settings/calendar'), {}, { preserveScroll: true })}>
+                    {t('calendar.change')}
+                </Button>
+            </Dialog>
         </>
     );
 }

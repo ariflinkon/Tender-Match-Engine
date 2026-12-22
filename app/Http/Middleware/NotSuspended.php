@@ -15,7 +15,7 @@ class NotSuspended
             Auth::guard('web')->logout();
             $request->session()->invalidate();
 
-            return redirect()->route('login')->with('status', __('app.suspended'));
+            return redirect()->route('sign-in.problem')->with('problem', 'suspended');
         }
 
         return $next($request);

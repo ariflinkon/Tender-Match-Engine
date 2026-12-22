@@ -36,6 +36,7 @@ final class Matcher
             estimateConfidence: $estimate->confidence ?? 'unknown',
             durationMonths: $tender->duration_months,
             live: $tender->status === 'Live',
+            stated: array_column($tender->notice_figures ?? [], 'value', 'key'),
         );
     }
 

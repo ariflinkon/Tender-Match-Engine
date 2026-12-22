@@ -31,19 +31,47 @@ final class StageOne
             }
         }
         $rules = $type === null ? null : ($guidance[$type] ?? null);
-        if ($rules === null || $tender->estimate === null || in_array($tender->estimateConfidence, ['unknown', 'unit_uncertain'], true)) {
+        $predictable = $rules !== null && $tender->estimate !== null && ! in_array($tender->estimateConfidence, ['unknown', 'unit_uncertain'], true);
+        if (! $predictable && $tender->stated === []) {
             return $result('NEEDS_DOC', 'no_estimate');
         }
 
-        $checks = self::checks($tender, $company, $rules);
+        // What the notice prints replaces our own prediction of the same requirement.
+        $stated = self::stated($tender, $company);
+        $checks = [...$stated, ...($predictable ? self::checks($tender, $company, array_diff_key($rules, $tender->stated)) : [])];
         $status = array_column($checks, 'status');
 
         return match (true) {
+            in_array('below', array_column($stated, 'status'), true) => $result('GAP_LIKELY', 'below_notice', $checks),
             in_array('below', $status, true) => $result('GAP_LIKELY', 'below_range', $checks),
+            ! $predictable => $result('NEEDS_DOC', in_array('missing', $status, true) ? 'profile_incomplete' : 'notice_met', $checks),
             $tender->isLimited() => $result('NEEDS_DOC', 'enlistment_check', $checks),
             array_unique($status) === ['above'] && $tender->hasEstimate() => $result('LIKELY', 'above_range', $checks),
             default => $result('NEEDS_DOC', in_array('missing', $status, true) ? 'profile_incomplete' : 'inside_range', $checks),
         };
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function stated(TenderFacts $tender, Capability $company): array
+    {
+        $checks = [];
+        foreach ($tender->stated as $key => $value) {
+            $need = BigDecimal::of($value);
+            $have = match ($key) {
+                'experience_years' => $company->experienceYears === null ? null : BigDecimal::of($company->experienceYears),
+                'capacity' => $company->capacity($tender->durationMonths ?? 12),
+                'similar_contract' => $company->largestContract($tender->workTypes),
+                'turnover' => $company->averageTurnover,
+                'liquid_assets' => $company->liquidAssets,
+            };
+            $checks[] = [
+                'key' => $key, 'clause' => null, 'min' => (string) $need, 'max' => (string) $need, 'have' => $have === null ? null : (string) $have,
+                'short' => $have?->isLessThan($need) ? (string) $need->minus($have) : null,
+                'status' => $have === null ? 'missing' : ($have->isLessThan($need) ? 'below' : 'above'), 'source' => 'notice', 'confidence' => 'stated',
+            ];
+        }
+
+        return $checks;
     }
 
     /**

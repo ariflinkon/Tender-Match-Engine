@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Modules\Admin\AuditLogger;
 use App\Modules\Billing\Access;
-use App\Modules\Billing\Trials;
 use App\Modules\Companies\CurrentCompany;
 use App\Modules\Companies\Models\Company;
 use App\Modules\Companies\Models\Invitation;
+use App\Modules\Matching\MatchCompany;
+use App\Modules\Site\Entitlements;
+use App\Modules\Site\MainSite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Message;
@@ -17,43 +19,54 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class CompanyController extends Controller
 {
     public function __construct(private AuditLogger $audit) {}
 
-    public function create(Request $request): Response
-    {
-        return Inertia::render('companies/create', ['first' => $request->user()->companies()->doesntExist()]);
-    }
-
-    public function store(Request $request, Trials $trials, Access $access): RedirectResponse
+    public function create(Request $request, Entitlements $entitlements): Response|HttpResponse
     {
         $user = $request->user();
-        $data = $request->validate(['name' => 'required|string|max:250', 'name_en' => 'nullable|string|max:250', 'phone' => 'required|string|max:20', 'bin' => 'nullable|string|max:30']);
-        $phone = Trials::phone($data['phone']) ?? throw ValidationException::withMessages(['phone' => __('app.phone_invalid')]);
+        $entitlements->refresh($user);
+        // Nothing to set up before a trial or a package is chosen on the main site.
+        if ($user->access === null && $user->companies()->doesntExist()) {
+            return Inertia::location(MainSite::url(MainSite::tool('plans')));
+        }
+
+        return Inertia::render('companies/create', ['first' => $user->companies()->doesntExist(), ...TenderController::lists()]);
+    }
+
+    /** Three answers are enough for the first matches: the name, the kinds of work and the districts. */
+    public function store(Request $request, Entitlements $entitlements, Access $access): RedirectResponse
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'name' => 'required|string|max:250', 'work_types' => 'required|array|min:1|max:13', 'work_types.*' => 'exists:work_types,code', 'districts' => 'required|array|min:1|max:64', 'districts.*' => 'exists:districts,code',
+        ]);
         $owned = $user->companies()->wherePivot('role', 'owner')->get();
         $allowed = $owned->isEmpty() ? 1 : $owned->max(fn (Company $company): int => $access->canWrite($company) ? $access->limit($company, 'companies') ?? PHP_INT_MAX : 1);
         if ($owned->count() >= $allowed) {
             throw ValidationException::withMessages(['name' => __('app.company_limit')]);
         }
 
-        $company = DB::transaction(function () use ($user, $data, $phone, $trials, $owned): Company {
-            $user->update(['phone' => $phone]);
-            $company = Company::query()->create(['name' => $data['name'], 'name_en' => $data['name_en'] ?? null, 'bin_hash' => Trials::binHash($data['bin'] ?? null)]);
+        $company = DB::transaction(function () use ($user, $data, $owned, $entitlements): Company {
+            $company = Company::query()->create(['name' => $data['name']]);
             $company->users()->attach($user, ['role' => 'owner']);
-            $company->profile()->create(['bin' => $data['bin'] ?? null]);
+            $company->profile()->create(['work_types' => $data['work_types'], 'districts' => $data['districts']]);
             $user->update(['current_company_id' => $company->id]);
             // Extra companies are covered by the plan of the first one.
             if ($owned->isEmpty()) {
-                $trials->start($company, $user);
+                $entitlements->apply($company, $user->access);
             }
 
             return $company;
         });
         $this->audit->record('company.created', [], $user->id, $company->id);
+        // Straight away, so the first page already shows matches.
+        MatchCompany::dispatchSync($company->id);
 
-        return redirect()->route('profile.show')->with('success', __('app.company_created'));
+        return redirect()->route('dashboard')->with('success', __('app.company_created'));
     }
 
     public function switch(Request $request, int $company): RedirectResponse

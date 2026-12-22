@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { chromium, expect, type Page, test } from '@playwright/test';
 import axe from 'axe-core';
 
+const port = Number(process.env.E2E_PORT ?? 8123);
 const artisan = (code: string) => execFileSync('php', ['artisan', 'tinker', '--execute', code], { encoding: 'utf8' });
 
 /** Synthetic data sheet text. Real tender documents are never kept in the repository. */
@@ -48,6 +49,9 @@ function watch(page: Page): string[] {
 const fits = async (page: Page) =>
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
+const shot = (page: Page, info: { project: { name: string } }, name: string) =>
+    page.screenshot({ path: `storage/e2e-results/${info.project.name}-${name || 'home'}.png`, fullPage: true });
+
 /** Serious accessibility faults, colour contrast included. */
 async function accessible(page: Page) {
     await page.evaluate(axe.source);
@@ -70,33 +74,26 @@ async function openSection(page: Page, id: string) {
     return section;
 }
 
-test('a contractor signs up, fills the profile, finds a tender, analyses its document, pays and renews', async ({ page }, info) => {
+test('a contractor starts with three answers, fills the profile, finds a tender and analyses its document', async ({ page }, info) => {
     test.setTimeout(180_000);
     const problems = watch(page);
-    const email = `${info.project.name}-${Date.now()}@example.com`;
 
-    await page.goto('');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('প্রতিদিন সকালে জানুন');
+    await comeIn(page, `new-${info.project.name}`);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('তিনটি তথ্য দিন');
     await fits(page);
-    await page.getByRole('link', { name: 'বিনামূল্যে শুরু করুন' }).first().click();
-
-    // Sign up
-    await page.getByLabel('আপনার নাম').fill('পরীক্ষা ব্যবহারকারী');
-    await page.getByLabel('ইমেইল').fill(email);
-    await page.getByLabel('মোবাইল নম্বর').fill(`017${String(Date.now()).slice(-8)}`);
-    await page.getByLabel('পাসওয়ার্ড', { exact: true }).fill('long-Test-pass-91');
-    await page.getByLabel('পাসওয়ার্ড আবার লিখুন').fill('long-Test-pass-91');
-    await page.getByRole('button', { name: 'অ্যাকাউন্ট খুলুন' }).click();
-    await expect(page.getByRole('heading', { name: 'ইমেইল যাচাই করুন' })).toBeVisible();
-    artisan(`App\\Models\\User::where('email', '${email}')->first()->forceFill(['email_verified_at' => now()])->save();`);
-
-    // Company and profile
-    await page.goto('dashboard');
-    await page.getByLabel('কোম্পানির নাম').fill('উদাহরণ কনস্ট্রাকশন');
-    await page.getByRole('button', { name: 'কোম্পানি তৈরি করুন' }).click();
-    await expect(page.getByRole('heading', { name: 'কোম্পানির প্রোফাইল' })).toBeVisible();
+    await accessible(page);
+    await page.getByLabel('ট্রেড লাইসেন্সে যেমন আছে').fill('উদাহরণ কনস্ট্রাকশন');
+    await page.getByText('রাস্তা ও পেভমেন্ট').click();
+    await page.getByText('সেতু ও কালভার্ট').click();
+    await page.getByLabel('জেলা খুঁজুন').fill('ঢাকা');
+    await page.getByText('ঢাকা', { exact: true }).click();
+    await expect(page.getByText('১টি জেলা বাছাই করা')).toBeVisible();
+    await shot(page, info, 'start');
+    await page.getByRole('button', { name: 'আমার টেন্ডার দেখান' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('খোলা টেন্ডার মেলে');
     await fits(page);
 
+    await page.goto('profile');
     const identity = await openSection(page, 'identity');
     await identity.getByLabel('প্রতিষ্ঠানের ধরন').selectOption('proprietorship');
     await identity.getByLabel('ব্যবসা শুরুর তারিখ').fill('2015-01-10');
@@ -104,9 +101,7 @@ test('a contractor signs up, fills the profile, finds a tender, analyses its doc
     await expect(identity.getByText('সংরক্ষণ হয়েছে')).toBeVisible();
 
     const preferences = await openSection(page, 'preferences');
-    await preferences.getByLabel('রাস্তা ও পেভমেন্ট').check();
-    await preferences.getByLabel('সেতু ও কালভার্ট').check();
-    await preferences.getByLabel('ঢাকা', { exact: true }).check();
+    await expect(preferences.getByLabel('রাস্তা ও পেভমেন্ট')).toBeChecked();
     await preferences.getByLabel('জমা দিতে অন্তত কত দিন চাই').fill('5');
     await preferences.getByRole('button', { name: 'সংরক্ষণ করুন' }).click();
     await expect(preferences.getByText('সংরক্ষণ হয়েছে')).toBeVisible();
@@ -151,9 +146,16 @@ test('a contractor signs up, fills the profile, finds a tender, analyses its doc
     await page.getByRole('link', { name: 'উদাহরণ: উপজেলা সড়কে RCC রাস্তা নির্মাণ' }).click();
     await expect(page.getByText('এটি সিদ্ধান্ত সহায়ক বিশ্লেষণ। চূড়ান্ত যোগ্যতা নির্ধারণ করে ক্রয়কারী প্রতিষ্ঠান।')).toBeVisible();
     await expect(page.getByText('সম্ভাব্য শর্ত').first()).toBeVisible();
+    await expect(page.getByText('বিজ্ঞপ্তিতে লেখা শর্ত').first()).toBeVisible();
     await fits(page);
+    await shot(page, info, 'tender');
     await page.getByRole('button', { name: 'নজরে রাখুন' }).click();
     await expect(page.getByRole('button', { name: 'নজরে আছে' })).toBeVisible();
+    await page.getByRole('button', { name: 'আমার কাজের তালিকা বানান' }).click();
+    await expect(page).toHaveURL(/pipeline\/\d+/);
+    await expect(page.getByText('চূড়ান্ত জমা দিন')).toBeVisible();
+    await fits(page);
+    await page.goBack();
 
     // Document, read in the browser
     await page.getByRole('link', { name: 'ডকুমেন্ট দিয়ে নিশ্চিত হোন' }).click();
@@ -183,22 +185,15 @@ test('a contractor signs up, fills the profile, finds a tender, analyses its doc
     await expect(result.getByText(/ঋণ প্রতিশ্রুতির চিঠি/)).toBeVisible();
     await fits(page);
 
-    // Pay, then renew
-    for (const payments of [1, 2]) {
-        await page.goto('billing');
-        await fits(page);
-        await page.getByRole('button', { name: 'এটি বাছুন' }).first().click();
-        await page.getByRole('button', { name: 'পেমেন্ট করুন' }).click();
-        await expect(page.getByText('পেমেন্ট হয়েছে। প্যাকেজ চালু।')).toBeVisible();
-        await page.goto('billing');
-        await expect(page.getByRole('cell', { name: 'পরিশোধিত' })).toHaveCount(payments);
-    }
-    await page
-        .getByRole('link', { name: /TME|INV|-/ })
-        .first()
-        .click();
-    await expect(page.getByRole('heading', { name: 'চালান / Invoice' })).toBeVisible();
+    // The calendar address
+    await page.goto('pipeline');
+    await page.getByRole('button', { name: 'ক্যালেন্ডার যুক্ত করুন' }).click();
+    const calendar = await page.getByLabel('ক্যালেন্ডারের ঠিকানা').inputValue();
+    const file = await (await page.request.get(calendar)).text();
+    expect(file).toContain('BEGIN:VEVENT');
 
+    await page.goto('dashboard');
+    await shot(page, info, 'dashboard');
     // The other pages open without errors and fit the screen
     for (const path of [
         'pipeline',
@@ -208,9 +203,7 @@ test('a contractor signs up, fills the profile, finds a tender, analyses its doc
         'team',
         'settings/account',
         'settings/alerts',
-        'demo',
-        'page/privacy',
-        'page/help',
+        'plan',
         'companies/new',
         'tenders?scope=all',
         'tenders?scope=closed',
@@ -218,6 +211,7 @@ test('a contractor signs up, fills the profile, finds a tender, analyses its doc
         await page.goto(path);
         await expect(page.locator('h1')).toBeVisible();
         await fits(page);
+        await shot(page, info, path.replace(/\W+/g, '-'));
     }
     expect(problems).toEqual([]);
 });
@@ -226,16 +220,16 @@ test('a scanned page is read with OCR on the device', async ({ page }, info) => 
     test.skip(info.project.name === 'phone', 'One size is enough for the OCR engine.');
     test.setTimeout(240_000);
     const problems = watch(page);
+    await signIn(page, info.project.name);
     const outside: string[] = [];
     page.on(
         'request',
         (request) =>
-            !request.url().startsWith('http://127.0.0.1:8123') &&
+            !request.url().startsWith(`http://127.0.0.1:${port}`) &&
             !request.url().startsWith('blob:') &&
             !request.url().startsWith('data:') &&
             outside.push(request.url()),
     );
-    await signIn(page, info.project.name);
     await page.goto('tenders?scope=all');
     await page.getByRole('link', { name: /RCC box culvert/ }).click();
     await page.getByRole('link', { name: 'ডকুমেন্ট দিয়ে নিশ্চিত হোন' }).click();
@@ -250,15 +244,21 @@ test('a scanned page is read with OCR on the device', async ({ page }, info) => 
 
 test('English and dark colours are kept', async ({ page }, info) => {
     await signIn(page, info.project.name);
-    await page.goto('demo');
-    await page.getByRole('button', { name: 'English' }).click();
-    await expect(page.getByRole('heading', { name: /RCC road and drain/ })).toBeVisible();
-    await page.getByRole('button', { name: 'Use dark colours' }).click();
+    await page.goto('tenders?scope=all');
+    await page.getByRole('link', { name: /RCC box culvert/ }).click();
+    await expect(page.getByRole('heading', { name: 'জমা দেওয়ার ধাপ' })).toBeVisible();
+    if (info.project.name === 'phone') {
+        await page.getByRole('button', { name: 'আরও' }).click();
+    }
+    await page.getByRole('button', { name: 'English' }).last().click();
+    await expect(page.getByRole('heading', { name: 'Steps to submit' })).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: 'Use dark colours' }).filter({ visible: true }).click();
     await page.reload();
     await expect(page.locator('html')).toHaveClass(/dark/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByText('এটি সিদ্ধান্ত সহায়ক বিশ্লেষণ।')).toBeVisible();
-    await page.getByRole('button', { name: 'বাংলা' }).click();
+    await shot(page, info, 'english-dark');
 });
 
 for (const theme of ['light', 'dark'] as const) {
@@ -266,37 +266,36 @@ for (const theme of ['light', 'dark'] as const) {
         await signIn(page, `${info.project.name}-${theme}`);
         await page.goto('dashboard');
         if (theme === 'dark') {
-            await page.getByRole('button', { name: 'গাঢ় রঙে দেখুন' }).first().click();
+            await page.getByRole('button', { name: 'গাঢ় রঙে দেখুন' }).filter({ visible: true }).click();
         }
         for (const path of [
-            '',
             'preview',
-            'demo',
             'dashboard',
             'tenders?scope=all',
             'profile',
-            'billing',
+            'plan',
             'alerts',
             'pipeline',
             'capacity',
             'settings/alerts',
-            'page/help',
+            'settings/account',
+            'documents',
         ]) {
             await page.goto(path);
             await expect(page.locator('h1')).toBeVisible();
             await accessible(page);
+            await shot(page, info, `${theme}-${path.replace(/\W+/g, '-')}`);
         }
         await page.goto('tenders?scope=all');
         await page.getByRole('link', { name: /RCC box culvert/ }).click();
         await expect(page.getByText('প্রাথমিক ফল')).toBeVisible();
         await accessible(page);
+        await shot(page, info, `${theme}-tender`);
     });
 }
 
 test('an admin signs in with a code and opens every page', async ({ page }, info) => {
     const problems = watch(page);
-    const email = `admin-${info.project.name}-${Date.now()}@example.com`;
-    const secret = artisan('echo app(PragmaRX\\Google2FA\\Google2FA::class)->generateSecretKey();').trim();
     await signIn(page, `customer-${info.project.name}`);
     await page.goto('tenders?scope=all');
     await page.getByRole('link', { name: /RCC box culvert/ }).click();
@@ -304,18 +303,22 @@ test('an admin signs in with a code and opens every page', async ({ page }, info
     await page.getByLabel('কী ভুল মনে হচ্ছে?').fill('কাজের ধরন মিলছে না');
     await page.getByRole('dialog').getByRole('button').last().click();
     await expect(page.getByRole('dialog')).toBeHidden();
-    artisan(`App\\Models\\User::factory()->create(['email' => '${email}', 'password' => 'long-Test-pass-91', 'phone' => '019${String(Date.now()).slice(-8)}'])
-        ->forceFill(['admin_role' => 'super_admin', 'two_factor_secret' => Laravel\\Fortify\\Fortify::currentEncrypter()->encrypt('${secret}'), 'two_factor_confirmed_at' => now()])->save();`);
-    const code = artisan(`echo app(PragmaRX\\Google2FA\\Google2FA::class)->getCurrentOtp('${secret}');`).trim();
 
+    const id = await account({ name: `admin-${info.project.name}`, admin: true });
     await page.goto('admin');
     await expect(page).toHaveURL(/admin\/login/);
-    await page.getByLabel('ইমেইল').fill(email);
-    await page.getByLabel('পাসওয়ার্ড', { exact: true }).fill('long-Test-pass-91');
-    await page.getByLabel('৬ সংখ্যার কোড').fill(code);
-    await page.locator('form').getByRole('button').last().click();
+    await expect(page.getByAltText('কোড অ্যাপের জন্য QR')).toBeVisible();
+    await accessible(page);
+    await page
+        .getByLabel('ফোনের ৬ সংখ্যার কোড')
+        .fill(
+            artisan(
+                `echo app(PragmaRX\\Google2FA\\Google2FA::class)->getCurrentOtp(decrypt(App\\Models\\User::where('geckox_id', ${id})->sole()->two_factor_secret));`,
+            ).trim(),
+        );
+    await page.getByRole('button', { name: 'খুলুন' }).click();
     await expect(page).toHaveURL(/admin$/);
-    for (const path of ['', '/collector', '/quality', '/rules', '/matches', '/customers', '/content', '/billing', '/security']) {
+    for (const path of ['', '/collector', '/quality', '/rules', '/matches', '/customers', '/content', '/security']) {
         await page.goto(`admin${path}`);
         await expect(page.locator('h1')).toBeVisible();
         await fits(page);
@@ -336,50 +339,74 @@ test('an admin signs in with a code and opens every page', async ({ page }, info
     expect(problems).toEqual([]);
 });
 
-/** Makes a ready account, for tests that are not about signing up. */
+let last = Date.now() % 1_000_000_000;
+
+/** Tells the stand-in for geckox.net who signs in next. */
+async function account({ name, admin = false, plan = true }: { name: string; admin?: boolean; plan?: boolean }): Promise<number> {
+    const id = ++last;
+    const now = Math.floor(Date.now() / 1000);
+    await fetch(`http://127.0.0.1:${port + 1}/test/account`, {
+        method: 'POST',
+        body: JSON.stringify({
+            user: {
+                id,
+                name: 'পরীক্ষা ব্যবহারকারী',
+                email: `${name}-${id}@example.com`,
+                email_verified: false,
+                phone: null,
+                company: null,
+                locale: 'bn',
+                admin,
+            },
+            access: plan ? { license: 'LIC-1', plan: 'pro', trial: true, starts_at: now, ends_at: now + 7 * 86_400, active: true } : null,
+        }),
+    });
+
+    return id;
+}
+
+async function comeIn(page: Page, name: string): Promise<number> {
+    const id = await account({ name });
+    // The main site on the same domain sets its own cookie of this name, which must not break our forms.
+    await page.context().addCookies([{ name: 'XSRF-TOKEN', value: 'from-the-main-site', domain: '127.0.0.1', path: '/' }]);
+    await page.goto('login');
+
+    return id;
+}
+
+/** Signs in and has a company ready, for tests that are not about starting. */
 async function signIn(page: Page, name: string) {
-    const email = `${name}-${Date.now()}@example.com`;
+    const id = await comeIn(page, name);
     artisan(`
-        $user = App\\Models\\User::factory()->create(['email' => '${email}', 'password' => 'long-Test-pass-91', 'phone' => '018${String(Date.now()).slice(-8)}']);
+        $user = App\\Models\\User::where('geckox_id', ${id})->sole();
         $company = App\\Modules\\Companies\\Models\\Company::create(['name' => 'উদাহরণ কনস্ট্রাকশন']);
         $company->users()->attach($user, ['role' => 'owner']);
         $company->profile()->create([]);
         $user->update(['current_company_id' => $company->id]);
-        app(App\\Modules\\Billing\\Trials::class)->start($company, $user);
+        app(App\\Modules\\Site\\Entitlements::class)->apply($company, $user->access);
     `);
-    // The main site on the same domain sets its own cookie of this name, which must not break our forms.
-    await page.context().addCookies([{ name: 'XSRF-TOKEN', value: 'from-the-main-site', domain: '127.0.0.1', path: '/' }]);
-    await page.goto('login');
-    await page.getByLabel('ইমেইল').fill(email);
-    await page.getByLabel('পাসওয়ার্ড', { exact: true }).fill('long-Test-pass-91');
-    await page.getByRole('button', { name: 'লগইন' }).click();
+    await page.goto('dashboard');
     await expect(page).toHaveURL(/dashboard/);
 }
 
-test('a new admin turns on the two-step code', async ({ page }, info) => {
-    const problems = watch(page);
-    const name = `owner-${info.project.name}`;
-    await signIn(page, name);
-    artisan(
-        `App\\Models\\User::where('email', 'like', '${name}-%')->latest('id')->first()->forceFill(['admin_role' => 'super_admin'])->save();`,
-    );
-    await page.goto('settings/account');
-    await page.getByRole('button', { name: 'দুই ধাপের লগইন চালু করুন' }).click();
-    // The password is asked for first, and then the page comes back.
-    await page.getByLabel('পাসওয়ার্ড', { exact: true }).fill('long-Test-pass-91');
-    await page.locator('form').getByRole('button').last().click();
-    await expect(page).toHaveURL(/settings\/account/);
-    await page.getByRole('button', { name: 'দুই ধাপের লগইন চালু করুন' }).click();
-    await expect(page.getByAltText('দুই ধাপের লগইনের QR কোড')).toBeVisible();
-    const code = (): string =>
-        artisan(
-            `echo app(PragmaRX\\Google2FA\\Google2FA::class)->getCurrentOtp(Laravel\\Fortify\\Fortify::currentEncrypter()->decrypt(App\\Models\\User::where('email', 'like', '${name}-%')->latest('id')->first()->two_factor_secret));`,
-        ).trim();
-    await page.getByLabel('৬ সংখ্যার কোড').fill(code());
-    await page.getByRole('button', { name: 'নিশ্চিত করুন' }).click();
-    await expect(page.getByText('দুই ধাপের লগইন চালু আছে।')).toBeVisible();
-    await page.getByRole('button', { name: 'উদ্ধার কোড দেখুন' }).click();
-    await expect(page.locator('pre')).toContainText('-');
+test('someone without a package sees the open facts and the way to a package', async ({ page }, info) => {
+    await signIn(page, `ended-${info.project.name}`);
+    artisan(`App\\Modules\\Billing\\Models\\Subscription::query()->latest('id')->first()->update(['ends_at' => now()->subDays(9)]);`);
+    await page.goto('tenders?scope=all');
+    await page.getByRole('link', { name: /RCC box culvert/ }).click();
+    await expect(page.getByRole('heading', { name: 'পুরো তথ্য দেখতে প্যাকেজ চালু করুন' })).toBeVisible();
     await fits(page);
-    expect(problems).toEqual([]);
+    await accessible(page);
+    await shot(page, info, 'locked');
+});
+
+test('leaving the panel ends on the main site', async ({ page }, info) => {
+    await signIn(page, `leaving-${info.project.name}`);
+    if (info.project.name === 'phone') {
+        await page.getByRole('button', { name: 'আরও' }).click();
+    } else {
+        await page.locator('header details summary').click();
+    }
+    await page.getByRole('button', { name: 'লগআউট' }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(/tools\/geckox-tender\/close/);
 });

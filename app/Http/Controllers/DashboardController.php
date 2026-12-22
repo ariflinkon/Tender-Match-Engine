@@ -24,10 +24,10 @@ class DashboardController extends Controller
         $counts = $brief->build($current->get());
 
         return Inertia::render('dashboard', [
-            'rows' => $matches->map(fn (MatchResult $match): array => TenderPresenter::row($match->tender, $match, $tracked->has($match->tender_id))),
+            'rows' => $matches->map(fn (MatchResult $match): array => TenderPresenter::row($match->tender, $current->isReadOnly() ? null : $match, $tracked->has($match->tender_id))),
             'total' => MatchResult::query()->whereIn('tender_id', Tender::query()->open()->select('id'))->count(),
             'counts' => ['closing' => $counts['closing'], 'amended' => $counts['amended'], 'expiring' => $counts['expiring']],
-            'closing' => TrackedTender::query()->with(['tender.estimate', 'tender.workTypes'])->whereIn('tender_id', Tender::query()->open()->where('closes_at', '<', now()->addDays(3))->select('id'))->limit(5)->get()
+            'closing' => TrackedTender::query()->with(['tender.estimate', 'tender.workTypes'])->whereIn('tender_id', Tender::query()->open()->where('closes_at', '<', now()->addDays(14))->select('id'))->get()->sortBy('tender.closes_at')->take(5)->values()
                 ->map(fn (TrackedTender $item): array => TenderPresenter::row($item->tender, null, true)),
             'documents' => CompanyDocument::query()->whereBetween('expires_on', [today()->toDateString(), today()->addDays(30)->toDateString()])->orderBy('expires_on')->limit(5)->get(['id', 'type', 'label', 'expires_on']),
             'completeness' => $completeness->of($current->get()),

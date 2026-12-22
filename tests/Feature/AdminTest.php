@@ -12,49 +12,36 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
-use PragmaRX\Google2FA\Google2FA;
 
 beforeEach(fn () => $this->seed(ReferenceSeeder::class));
 
-function admin(string $role = 'super_admin'): User
+function admin(): User
 {
     $user = User::factory()->withTwoFactor()->create();
-    $user->forceFill(['admin_role' => $role])->save();
+    $user->forceFill(['admin_role' => 'super_admin', 'geckox_id' => fake()->unique()->numberBetween(1, 999999)])->save();
 
     return $user;
 }
 
-it('needs the password and a one-time code', function () {
-    $secret = (new Google2FA)->generateSecretKey();
-    $user = admin();
-    $user->forceFill(['two_factor_secret' => encrypt($secret)])->save();
-    $this->actingAs($user)->get('/admin')->assertRedirect(route('admin.login'));
-    $login = ['email' => $user->email, 'password' => 'password'];
-    $this->post('/admin/login', $login + ['code' => '000000'])->assertSessionHasErrors('email');
-    $this->post('/admin/login', $login + ['code' => (new Google2FA)->getCurrentOtp($secret)])->assertRedirect(route('admin.overview'));
-    $this->get('/admin')->assertOk();
-    expect(AuditLog::query()->pluck('event')->all())->toContain('admin.login_failed')->toContain('admin.login');
-});
-
 it('keeps out admins without two-factor, customers and other addresses', function () {
     $user = admin();
     $user->forceFill(['two_factor_confirmed_at' => null])->save();
-    $this->actingAs($user, 'admin')->get('/admin')->assertRedirect(route('admin.login'));
-    $this->actingAs(User::factory()->withTwoFactor()->create(), 'admin')->get('/admin')->assertRedirect(route('admin.login'));
+    $this->actingAs($user, 'admin')->get('/admin')->assertRedirect(route('admin.sign-in'));
+    $this->actingAs(User::factory()->withTwoFactor()->create(), 'admin')->get('/admin')->assertRedirect(route('admin.sign-in'));
     config(['tender.admin_ips' => ['10.0.0.1']]);
     $this->actingAs(admin(), 'admin')->get('/admin')->assertNotFound();
 });
 
-it('opens each area only for its roles', function (string $role, array $open) {
-    $this->actingAs(admin($role), 'admin');
-    foreach (['collector', 'quality', 'rules', 'matches', 'customers', 'content', 'billing', 'security'] as $area) {
-        $this->get("/admin/$area")->assertStatus(in_array($area, $open, true) ? 200 : 403);
+it('opens every area for an administrator', function () {
+    $this->actingAs(admin(), 'admin');
+    foreach (['', 'collector', 'quality', 'rules', 'matches', 'customers', 'content', 'security'] as $area) {
+        $this->get("/admin/$area")->assertOk();
     }
-})->with([['data_editor', ['collector', 'quality', 'rules', 'matches']], ['support', ['matches', 'customers', 'content']], ['finance', ['customers', 'billing']], ['super_admin', ['collector', 'quality', 'rules', 'matches', 'customers', 'content', 'billing', 'security']]]);
+});
 
 it('guards every admin route', function () {
     foreach (Route::getRoutes() as $route) {
-        if (str_starts_with((string) $route->getName(), 'admin.') && ! in_array($route->getName(), ['admin.login', 'admin.login.store', 'admin.logout'], true)) {
+        if (str_starts_with((string) $route->getName(), 'admin.') && ! in_array($route->getName(), ['admin.sign-in', 'admin.login', 'admin.login.store', 'admin.logout'], true)) {
             expect(collect($route->middleware())->contains(fn (string $name): bool => str_starts_with($name, 'admin')))->toBeTrue($route->uri());
         }
     }
@@ -101,7 +88,7 @@ it('reads a failed page again after a fix', function () {
 
 it('shows customer data to support only while consent runs', function () {
     $owner = companyOwner();
-    $support = admin('support');
+    $support = admin();
     $this->actingAs($support, 'admin')->get("/admin/customers/{$owner->current_company_id}")->assertOk();
     $this->get("/admin/customers/{$owner->current_company_id}/support")->assertForbidden();
     $this->actingAs($owner)->post('/support-consent', ['allow' => true])->assertSessionHasNoErrors();
@@ -111,18 +98,24 @@ it('shows customer data to support only while consent runs', function () {
     expect(AuditLog::query()->where('event', 'support.viewed')->count())->toBe(1);
 });
 
-it('records a bank payment, extends time and notes a refund', function () {
-    $owner = companyOwner();
-    $id = $owner->current_company_id;
-    $this->actingAs(admin(), 'admin');
-    $this->post("/admin/customers/$id/payments", ['plan' => 2, 'months' => 3, 'reference' => 'BANK-1', 'reason' => 'Paid by bank'])->assertSessionHasNoErrors();
-    expect(DB::table('payments')->sole()->status)->toBe('paid')->and(DB::table('invoices')->count())->toBe(1);
-    $this->post("/admin/customers/$id/extend", ['days' => 7, 'reason' => 'Goodwill'])->assertSessionHasNoErrors();
-    $this->post('/admin/payments/'.DB::table('payments')->value('id').'/refund', ['reason' => 'Asked for it', 'end_access' => true])->assertSessionHasNoErrors();
-    expect(DB::table('payments')->sole()->status)->toBe('refunded');
-    foreach (['/admin/billing', '/admin/customers', '/admin/security'] as $url) {
-        $this->get($url)->assertOk();
-    }
+it('starts the collector from the server, with a reason and never after a refusal', function () {
+    $circuit = app(CircuitBreaker::class);
+    $circuit->resume('egp', 'test', null);
+    DB::table('source_states')->update(['circuit' => 'open', 'reason' => 'HTTP 403']);
+    $this->artisan('collector:start', ['--reason' => 'The owner asked'])->assertFailed();
+    expect($circuit->state('egp')->circuit)->toBe('open');
+    DB::table('source_states')->update(['circuit' => 'paused']);
+    $this->artisan('collector:start', ['source' => 'bppa', '--reason' => 'The owner asked'])->assertFailed();
+    $this->artisan('collector:start')->assertFailed();
+    $this->artisan('collector:start', ['--reason' => 'The owner asked'])->assertSuccessful();
+    expect($circuit->state('egp')->circuit)->toBe('running')->and(DB::table('source_runs')->count())->toBe(1);
+});
+
+it('gives an administrator who lost the phone a new code', function () {
+    $user = admin();
+    $this->artisan('admin:reset-code', ['id' => $user->id])->assertSuccessful();
+    expect($user->fresh()->two_factor_confirmed_at)->toBeNull();
+    $this->artisan('admin:reset-code', ['id' => companyOwner()->id])->assertFailed();
 });
 
 it('restores an encrypted backup, and refuses a damaged one', function () {
@@ -138,12 +131,4 @@ it('restores an encrypted backup, and refuses a damaged one', function () {
     expect(DB::table('company_profiles')->count())->toBe(1)->and($owner->fresh()->name)->not->toBe('Changed');
     Storage::disk('local')->put($file, substr(Storage::disk('local')->get($file), 0, -40));
     expect(fn () => app(Backup::class)->restore($file))->toThrow(RuntimeException::class);
-});
-
-it('corrects only the domain of a mistyped email', function () {
-    $user = User::factory()->create(['email' => 'someone@gmaio.com']);
-    $this->artisan('user:fix-domain', ['id' => $user->id, 'email' => 'other@gmail.com'])->assertFailed();
-    expect($user->fresh()->email)->toBe('someone@gmaio.com');
-    $this->artisan('user:fix-domain', ['id' => $user->id, 'email' => 'Someone@gmail.com'])->assertSuccessful();
-    expect($user->fresh()->email)->toBe('someone@gmail.com');
 });

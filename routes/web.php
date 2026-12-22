@@ -2,39 +2,52 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\CustomersController;
-use App\Http\Controllers\Admin\LoginController;
 use App\Http\Controllers\Admin\OperationsController;
 use App\Http\Controllers\Admin\RulesController;
+use App\Http\Controllers\Admin\TwoStepController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\AnalysisController;
-use App\Http\Controllers\BillingController;
+use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PipelineController;
+use App\Http\Controllers\PlanController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicController;
+use App\Http\Controllers\SignInController;
+use App\Http\Controllers\SiteFeedController;
 use App\Http\Controllers\SupportConsentController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\VaultController;
 use App\Modules\Companies\ProfileSections;
+use App\Modules\Site\MainSite;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'home'])->name('home');
-Route::inertia('demo', 'public/demo')->name('demo');
 if (app()->isLocal()) {
     Route::inertia('preview', 'preview')->name('preview');
 }
-Route::get('page/{slug}', [PublicController::class, 'page'])->whereIn('slug', PublicController::PAGES)->name('page');
+// Signing in, and links from before the move to geckox.net.
+Route::get('login', [SignInController::class, 'start'])->middleware('throttle:30,1,login')->name('login');
+Route::get('sso', [SignInController::class, 'finish'])->middleware('throttle:30,1,sign-in.finish')->name('sign-in.finish');
+Route::get('sign-in-problem', [SignInController::class, 'showProblem'])->name('sign-in.problem');
+Route::post('logout', [SignInController::class, 'signOut'])->name('logout');
+foreach (['register' => 'tenders#pricing', 'demo' => 'tenders', 'page/help' => 'tenders', 'page/disclaimer' => 'tenders', 'page/privacy' => 'privacy-policy', 'page/terms' => 'terms', 'page/refund' => 'refund-policy'] as $old => $new) {
+    Route::redirect($old, MainSite::url($new));
+}
+// geckox.net reads these for its free preview. Each call is signed.
+Route::post('site/tenders', [SiteFeedController::class, 'index'])->middleware('throttle:600,1,site.tenders')->name('site.tenders');
+Route::post('site/tenders/{tender}', [SiteFeedController::class, 'show'])->whereNumber('tender')->middleware('throttle:600,1,site.tenders.show')->name('site.tenders.show');
+Route::get('calendar/{user}/{key}.ics', [CalendarController::class, 'feed'])->whereNumber('user')->middleware('throttle:60,1,calendar.feed')->name('calendar.feed');
 Route::post('language', [PublicController::class, 'language'])->name('language');
 Route::get('app.webmanifest', [PublicController::class, 'manifest'])->name('manifest');
 Route::get('sw.js', [PublicController::class, 'worker'])->name('worker');
 Route::get('up', [PublicController::class, 'health'])->name('health');
-Route::post('ipn/eps', [BillingController::class, 'notification'])->middleware('throttle:60,1')->name('billing.notification');
-Route::post('telegram/webhook', [AlertController::class, 'telegramWebhook'])->middleware('throttle:120,1')->name('telegram.webhook');
+Route::post('telegram/webhook', [AlertController::class, 'telegramWebhook'])->middleware('throttle:120,1,telegram.webhook')->name('telegram.webhook');
 
-Route::middleware(['auth', 'verified'])->group(function (): void {
+Route::middleware('auth')->group(function (): void {
     Route::get('companies/new', [CompanyController::class, 'create'])->name('companies.create');
-    Route::post('companies', [CompanyController::class, 'store'])->middleware('throttle:10,60')->name('companies.store');
+    Route::post('companies', [CompanyController::class, 'store'])->middleware('throttle:10,60,companies.store')->name('companies.store');
     Route::post('companies/{company}/switch', [CompanyController::class, 'switch'])->whereNumber('company')->name('companies.switch');
     Route::get('invitations/{token}', [CompanyController::class, 'showInvitation'])->name('invitations.show');
     Route::post('invitations/{token}', [CompanyController::class, 'acceptInvitation'])->name('invitations.accept');
@@ -46,6 +59,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::get('tenders/{tender}', [TenderController::class, 'show'])->name('tenders.show');
         Route::post('tenders/{tender}/track', [TenderController::class, 'track'])->name('tenders.track');
         Route::delete('tenders/{tender}/track', [TenderController::class, 'untrack'])->name('tenders.untrack');
+        Route::post('tenders/{tender}/plan', [TenderController::class, 'plan'])->name('tenders.plan');
+        Route::get('tenders/{tender}/calendar', [CalendarController::class, 'tender'])->name('tenders.calendar');
         Route::post('tenders/{tender}/report', [TenderController::class, 'report'])->name('tenders.report');
         Route::get('capacity', [TenderController::class, 'capacity'])->name('capacity');
         Route::post('filters', [TenderController::class, 'saveFilter'])->name('filters.store');
@@ -89,10 +104,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::middleware('company:always')->group(function (): void {
         Route::get('settings/account', [AccountController::class, 'edit'])->name('account.edit');
         Route::patch('settings/account', [AccountController::class, 'update'])->name('account.update');
-        Route::put('settings/password', [AccountController::class, 'password'])->middleware('throttle:6,1')->name('account.password');
-        Route::post('settings/sign-out-others', [AccountController::class, 'signOutOthers'])->middleware('throttle:6,1')->name('account.sign-out-others');
-        Route::get('settings/export', [AccountController::class, 'export'])->middleware('throttle:10,60')->name('account.export');
-        Route::delete('settings/account', [AccountController::class, 'destroy'])->middleware('throttle:6,1')->name('account.destroy');
+        Route::post('settings/calendar', [CalendarController::class, 'change'])->middleware('throttle:6,1,calendar.change')->name('calendar.change');
+        Route::get('settings/export', [AccountController::class, 'export'])->middleware('throttle:10,60,account.export')->name('account.export');
+        Route::delete('settings/account', [AccountController::class, 'destroy'])->middleware('throttle:6,1,account.destroy')->name('account.destroy');
         Route::get('settings/alerts', [AlertController::class, 'settings'])->name('settings.alerts');
         Route::put('settings/alerts', [AlertController::class, 'saveRule'])->name('settings.alerts.save');
         Route::post('settings/push', [AlertController::class, 'subscribePush'])->name('push.subscribe');
@@ -101,29 +115,24 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
         Route::middleware('role:owner')->group(function (): void {
             Route::get('team', [CompanyController::class, 'team'])->name('team.index');
-            Route::post('team/invitations', [CompanyController::class, 'invite'])->middleware('throttle:20,60')->name('team.invite');
+            Route::post('team/invitations', [CompanyController::class, 'invite'])->middleware('throttle:20,60,team.invite')->name('team.invite');
             Route::delete('team/invitations/{invitation}', [CompanyController::class, 'cancelInvitation'])->name('team.invitations.destroy');
             Route::patch('team/{user}', [CompanyController::class, 'changeRole'])->whereNumber('user')->name('team.role');
             Route::delete('team/{user}', [CompanyController::class, 'removeMember'])->whereNumber('user')->name('team.remove');
             Route::post('support-consent', SupportConsentController::class)->name('support.consent');
-            Route::get('billing', [BillingController::class, 'index'])->name('billing.index');
-            Route::post('billing/quote', [BillingController::class, 'quote'])->name('billing.quote');
-            Route::post('billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:20,60')->name('billing.checkout');
-            Route::get('billing/payments/{payment}', [BillingController::class, 'payment'])->whereNumber('payment')->name('billing.payment');
-            Route::get('billing/invoices/{invoice}', [BillingController::class, 'invoice'])->whereNumber('invoice')->name('billing.invoice');
+            Route::get('plan', PlanController::class)->name('plan');
         });
     });
 });
 
 Route::prefix('admin')->name('admin.')->group(function (): void {
-    Route::get('login', [LoginController::class, 'show'])->name('login');
-    Route::post('login', [LoginController::class, 'store'])->middleware('throttle:5,1')->name('login.store');
-    Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
+    Route::get('sign-in', [SignInController::class, 'admin'])->middleware('throttle:20,1,sign-in')->name('sign-in');
+    Route::get('login', [TwoStepController::class, 'show'])->name('login');
+    Route::post('login', [TwoStepController::class, 'store'])->middleware('throttle:5,1,login.store')->name('login.store');
+    Route::post('logout', [TwoStepController::class, 'destroy'])->name('logout');
 
     Route::middleware('admin')->group(function (): void {
         Route::get('/', [OperationsController::class, 'overview'])->name('overview');
-    });
-    Route::middleware('admin:data_editor')->group(function (): void {
         Route::get('collector', [OperationsController::class, 'collector'])->name('collector');
         Route::post('collector/switch', [OperationsController::class, 'switchCollector'])->name('collector.switch');
         Route::post('collector/run', [OperationsController::class, 'startRun'])->name('collector.run');
@@ -141,38 +150,18 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::post('rules/templates/test', [RulesController::class, 'testTemplate'])->name('rules.templates.test');
         Route::post('rules/templates/{template}', [RulesController::class, 'saveTemplate'])->name('rules.templates.save');
         Route::post('rules/templates/{template}/activate', [RulesController::class, 'activateTemplate'])->name('rules.templates.activate');
-    });
-    Route::middleware('admin:support,data_editor')->group(function (): void {
         Route::get('matches', [OperationsController::class, 'matches'])->name('matches');
         Route::get('matches/{match}', [OperationsController::class, 'match'])->whereNumber('match')->name('matches.show');
         Route::post('matches/{match}/close', [OperationsController::class, 'closeReport'])->whereNumber('match')->name('matches.close');
-    });
-    Route::middleware('admin:support,finance')->group(function (): void {
         Route::get('customers', [CustomersController::class, 'index'])->name('customers');
         Route::get('customers/{company}', [CustomersController::class, 'show'])->name('customers.show');
-    });
-    Route::middleware('admin:support')->group(function (): void {
-        Route::post('customers/{company}/extend', [CustomersController::class, 'extend'])->name('customers.extend');
+        Route::post('customers/{company}/refresh', [CustomersController::class, 'refresh'])->name('customers.refresh');
         Route::post('customers/{company}/suspend', [CustomersController::class, 'suspend'])->name('customers.suspend');
         Route::get('customers/{company}/support', [CustomersController::class, 'support'])->name('customers.support');
         Route::post('users/{user}/suspend', [CustomersController::class, 'suspendUser'])->name('users.suspend');
-        Route::post('users/{user}/verify', [CustomersController::class, 'verifyUser'])->name('users.verify');
         Route::get('content', [CustomersController::class, 'content'])->name('content');
         Route::post('content/announcements', [CustomersController::class, 'announce'])->name('content.announce');
         Route::delete('content/announcements/{announcement}', [CustomersController::class, 'endAnnouncement'])->name('content.announcements.end');
-        Route::put('content/pages/{page}', [CustomersController::class, 'savePage'])->name('content.pages.save');
-    });
-    Route::middleware('admin:finance')->group(function (): void {
-        Route::get('billing', [CustomersController::class, 'billing'])->name('billing');
-        Route::put('billing/plans/{plan}', [CustomersController::class, 'savePlan'])->name('billing.plans.save');
-        Route::post('billing/coupons', [CustomersController::class, 'addCoupon'])->name('billing.coupons.store');
-        Route::delete('billing/coupons/{coupon}', [CustomersController::class, 'endCoupon'])->name('billing.coupons.end');
-        Route::put('billing/vat', [CustomersController::class, 'saveVat'])->name('billing.vat');
-        Route::post('customers/{company}/payments', [CustomersController::class, 'recordPayment'])->name('customers.payment');
-        Route::post('payments/{payment}/refund', [CustomersController::class, 'refund'])->name('payments.refund');
-    });
-    Route::middleware('admin:super_admin')->group(function (): void {
         Route::get('security', [OperationsController::class, 'security'])->name('security');
-        Route::post('users/{user}/role', [CustomersController::class, 'setRole'])->name('users.role');
     });
 });

@@ -10,7 +10,7 @@ const looks = {
     danger: 'border border-stop text-stop hover:bg-stop-wash',
 };
 const button = (look: keyof typeof looks, className = '') =>
-    `inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 py-2 text-center leading-snug font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${looks[look]} ${className}`;
+    `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-center leading-snug font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${looks[look]} ${className}`;
 
 export function Button({
     look = 'main',
@@ -34,7 +34,7 @@ export function Title({ children, note, actions }: { children: ReactNode; note?:
     return (
         <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div className="max-w-2xl min-w-0">
-                <h1 className="text-2xl sm:text-3xl">{children}</h1>
+                <h1 className="text-2xl font-bold sm:text-3xl">{children}</h1>
                 {note && <p className="mt-1 text-soft">{note}</p>}
             </div>
             {actions && <div className="no-print flex flex-wrap gap-2">{actions}</div>}
@@ -78,7 +78,7 @@ export type Tone = keyof typeof tones;
 
 export function Notice({ tone = 'note', children, className = '' }: { tone?: Tone; children: ReactNode; className?: string }) {
     return (
-        <div role={tone === 'stop' ? 'alert' : 'status'} className={`rounded-md px-4 py-3 ${tones[tone]} ${className}`}>
+        <div role={tone === 'stop' ? 'alert' : 'status'} className={`rounded-xl px-4 py-3 ${tones[tone]} ${className}`}>
             {children}
         </div>
     );
@@ -86,7 +86,7 @@ export function Notice({ tone = 'note', children, className = '' }: { tone?: Ton
 
 export function Tag({ tone = 'dull', children }: { tone?: Tone; children: ReactNode }) {
     return (
-        <span className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-sm leading-normal font-medium ${tones[tone]}`}>
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm leading-normal font-medium ${tones[tone]}`}>
             {children}
         </span>
     );
@@ -172,7 +172,7 @@ export function Pages({
 
 export function Facts({ rows }: { rows: [ReactNode, ReactNode][] }) {
     return (
-        <dl className="sheet divide-y divide-line">
+        <dl className="sheet divide-y divide-line overflow-hidden">
             {rows
                 .filter(([, value]) => value !== null && value !== undefined && value !== '')
                 .map(([label, value], index) => (

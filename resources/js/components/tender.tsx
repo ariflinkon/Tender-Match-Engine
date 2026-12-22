@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { Ban, Bookmark, BookmarkCheck, CircleAlert, CircleCheck, CircleHelp, Clock, FileSearch, Wrench } from 'lucide-react';
+import { Ban, Bookmark, BookmarkCheck, CircleAlert, CircleCheck, CircleHelp, Clock, FileSearch, FileText, Wrench } from 'lucide-react';
 import { GapBar } from '@/components/gap-bar';
 import { Tag, type Tone } from '@/components/ui';
 import { useText } from '@/lib/i18n';
@@ -32,6 +32,7 @@ export function VerdictTag({ verdict }: { verdict: Verdict }) {
 
 export function PredictedBar({ check, small }: { check: Check; small?: boolean }) {
     const { t, label } = useText();
+    const stated = check.source === 'notice';
     const status = ({ above: 'good', between: 'between', below: 'gap', missing: 'unknown' } as const)[check.status];
 
     return (
@@ -42,8 +43,13 @@ export function PredictedBar({ check, small }: { check: Check; small?: boolean }
             have={check.have}
             short={check.short}
             status={status}
+            unit={check.key === 'experience_years' ? 'years' : 'money'}
             small={small}
-            note={small ? undefined : `${t('gap.predicted')} · ${label('source', check.source)} · ${check.clause ?? ''}`}
+            note={
+                small
+                    ? undefined
+                    : [t(stated ? 'gap.stated' : 'gap.predicted'), label('source', check.source), check.clause].filter(Boolean).join(' · ')
+            }
         />
     );
 }
@@ -92,29 +98,41 @@ export function TenderList({ rows }: { rows: TenderRow[] }) {
     const { t, time, left, num, label } = useText();
 
     return (
-        <ol className="sheet divide-y divide-line">
+        <ol className="grid gap-3">
             {rows.map((row) => {
                 const soon = row.live && new Date(row.closes_at).getTime() - Date.now() < 3 * 86_400_000;
 
                 return (
-                    <li key={row.id} className="relative grid grid-cols-[3.25rem_1fr] hover:bg-sunk/40">
-                        {/* The margin column of a site register */}
-                        <div className="border-r border-line pt-4 text-center">
-                            {row.score !== null && (
+                    <li
+                        key={row.id}
+                        className="sheet relative grid grid-cols-[4rem_1fr] overflow-hidden transition-colors hover:border-teal sm:grid-cols-[5rem_1fr]"
+                    >
+                        <div className="bg-note-wash pt-4 text-center">
+                            {row.score === null ? (
+                                <FileText className="mx-auto mt-1 size-6 text-soft" aria-hidden />
+                            ) : (
                                 <>
-                                    <span className="block font-display text-xl leading-none font-bold">{num(row.score)}</span>
+                                    <span className="block font-display text-2xl leading-none font-bold text-teal">{num(row.score)}</span>
                                     <span className="mt-1 block text-xs leading-tight text-soft">{t('tender.match')}</span>
                                 </>
                             )}
                         </div>
-                        <div className="min-w-0 px-3 py-3.5 sm:px-4">
+                        <div className="min-w-0 px-3.5 py-4 sm:px-5">
                             <h3 className="text-lg leading-snug">
                                 <Link href={to(`/tenders/${row.id}`)} className="line-clamp-3 wrap-anywhere after:absolute after:inset-0">
                                     {row.title}
                                 </Link>
                             </h3>
                             <p className="mt-0.5 text-sm text-soft">
-                                {[row.office, row.district_text, row.method, `ID ${row.external_id}`].filter(Boolean).join(' · ')}
+                                {[
+                                    row.nature !== 'Works' && label('nature', row.nature),
+                                    row.office,
+                                    row.district_text,
+                                    row.method,
+                                    `ID ${row.external_id}`,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
                             </p>
                             <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
                                 {row.verdict && <VerdictTag verdict={row.verdict} />}

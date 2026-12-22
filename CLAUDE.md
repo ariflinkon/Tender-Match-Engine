@@ -2,13 +2,14 @@
 
 Paid SaaS by GeckoX Technology. It tells construction contractors in Bangladesh which government Works tenders fit their company, where they fall short and when each tender closes. The owner (ajl) is a solo developer who reviews, deploys and sells it, and writes in Bangla.
 
-**Current state: all phases built and live at https://geckox.net/tender since 22 December 2026.** Collecting waits for the owner to press Start. EPS and licensing wait for their documents. See `docs/PHASES_REPORT.md`.
+**Current state: live at https://geckox.net/tender since 22 December 2026, as a tool of geckox.net.** The main site (repository GeckoX-Business-Hub) has the accounts, product page `/tenders`, free preview, packages, payments and main admin. The License Panel keeps each term. This app is the customer's panel and the data admin. See `docs/OPERATIONS.md` and `docs/online-tools.md` in the Business Hub.
 
 The full specification is the owner's Master Build Prompt, version 1.0. It is not in this repository (see `docs/MISSING_INPUTS.md`). Section numbers below refer to it.
 
 ## Working rules
 
-- Never invent an external contract: EPS, the licence API, e-GP page structure and STD clause numbers come from a document, a saved page or a file here. If one is missing, build an interface with a fake and list it in `docs/MISSING_INPUTS.md`.
+- No sign-up, payment, website menu or footer in this app. They belong to geckox.net.
+- Never invent an external contract: the main site's API, e-GP page structure and STD clause numbers come from a document, a saved page or a file here. If one is missing, build an interface with a fake and list it in `docs/MISSING_INPUTS.md`.
 - Look up current documentation before using Laravel, Inertia, React, Tailwind, PDF.js or Tesseract.js. Pin versions in lock files.
 - Ask only when the answer changes the build. Otherwise take the safer option and record it in `docs/DECISIONS.md`.
 - Never claim a test passed unless you ran it. Paste the real output in the phase report.
@@ -54,7 +55,7 @@ Technology:
 - Database drivers for queue, cache and session
 - Pest, Vitest, Playwright
 - PDF.js and Tesseract.js in the customer's browser, self-hosted
-- Modules in `app/Modules/`: Ingestion, Tenders, Estimates, Companies, Matching, Documents, Alerts, Pipeline, Billing, Licensing, Admin
+- Modules in `app/Modules/`: Ingestion, Tenders, Estimates, Companies, Matching, Documents, Alerts, Pipeline, Billing (what a plan allows), Site (geckox.net), Admin
 
 ## Server
 
@@ -69,14 +70,14 @@ Technology:
 ```
 php artisan test                        # PHP tests
 npm test && npm run types:check         # unit tests and types
-npx playwright test --trace off         # browser tests, phone and desktop
+npx playwright test --trace off         # browser tests, phone and desktop, with e2e/site.mjs as geckox.net
 vendor/bin/pint && npm run check:fix    # code style
 php artisan app:status                  # how the live app is doing
 php artisan notices:read <id>.html ...  # check the parser on saved notices
 sh deploy/install.sh && sh deploy/check.sh   # on the server only
 ```
 
-Automated tests must never call e-GP, BPPA, EPS live or the licence server.
+Automated tests must never call e-GP, BPPA, geckox.net or the licence server.
 
 ## Documents
 

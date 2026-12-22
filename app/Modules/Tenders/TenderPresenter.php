@@ -16,7 +16,7 @@ final class TenderPresenter
     {
         return [
             'id' => $tender->id, 'external_id' => $tender->external_id, 'title' => $tender->title, 'office' => $tender->office, 'district' => $tender->district_code, 'district_text' => $tender->district_text,
-            'method' => $tender->method, 'closes_at' => $tender->closes_at->toIso8601String(), 'published_at' => $tender->published_at?->toIso8601String(), 'live' => $tender->status === 'Live' && $tender->closes_at->isFuture(),
+            'nature' => $tender->nature, 'method' => $tender->method, 'closes_at' => $tender->closes_at->toIso8601String(), 'published_at' => $tender->published_at?->toIso8601String(), 'live' => $tender->status === 'Live' && $tender->closes_at->isFuture(),
             'estimate' => $tender->estimate?->amount, 'estimate_confidence' => $tender->estimate->confidence ?? 'unknown', 'amendments' => $tender->amendment_no,
             'work_types' => $tender->workTypes->where('from_category', false)->pluck('work_type_code')->values(),
             'tracked' => $tracked, 'score' => $match?->score, 'verdict' => $match?->verdict, 'reason' => $match?->reason, 'gap' => $match === null ? null : self::biggestGap($match),
@@ -28,7 +28,7 @@ final class TenderPresenter
     {
         return [
             ...self::row($tender),
-            ...$tender->only(['reference', 'status', 'nature', 'method_label', 'organisation', 'app_id', 'package_no', 'eligibility_excerpt', 'document_price', 'security_amount', 'duration_months']),
+            ...$tender->only(['reference', 'status', 'method_label', 'organisation', 'app_id', 'package_no', 'eligibility_excerpt', 'notice_figures', 'document_price', 'security_amount', 'duration_months']),
             ...collect(['document_last_sale_at', 'meeting_at', 'opens_at', 'security_last_at', 'detail_fetched_at'])->mapWithKeys(fn (string $field): array => [$field => $tender->{$field}?->toIso8601String()])->all(),
             'valid_until' => $tender->valid_until?->toDateString(),
             'source' => $tender->source,

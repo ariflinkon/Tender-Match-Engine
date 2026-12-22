@@ -8,7 +8,10 @@ use Carbon\CarbonImmutable;
 /** The tender figures the engine needs. */
 final readonly class TenderFacts
 {
-    /** @param list<string> $workTypes */
+    /**
+     * @param  list<string>  $workTypes
+     * @param  array<string, string>  $stated  requirements printed in the notice, by key
+     */
     public function __construct(
         public string $title,
         public ?string $method,
@@ -20,6 +23,7 @@ final readonly class TenderFacts
         public string $estimateConfidence = 'unknown',
         public ?int $durationMonths = null,
         public bool $live = true,
+        public array $stated = [],
     ) {}
 
     public function hasEstimate(): bool

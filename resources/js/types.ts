@@ -15,6 +15,8 @@ export interface Access {
 export interface Shared extends InertiaPageProps {
     locale: 'bn' | 'en';
     digits: Digits;
+    /** The main site, geckox.net. */
+    site: string;
     supportEmail: string;
     flash: { success: string | null; error: string | null; invite_link: string | null };
     auth: {
@@ -22,10 +24,8 @@ export interface Shared extends InertiaPageProps {
             id: number;
             name: string;
             email: string;
-            phone: string | null;
             locale: 'bn' | 'en';
             digits: Digits;
-            email_verified_at: string | null;
         } | null;
     };
     company: {
@@ -39,7 +39,7 @@ export interface Shared extends InertiaPageProps {
     unread: number;
     announcement: { id: number; title: string; body: string } | null;
     freshness: { checked_at: string | null; stale: boolean } | null;
-    admin: { name: string; admin_role: string } | null;
+    admin: { name: string } | null;
 }
 
 export interface Check {
@@ -61,6 +61,7 @@ export interface TenderRow {
     office: string | null;
     district: string | null;
     district_text: string | null;
+    nature: string;
     method: string | null;
     closes_at: string;
     published_at: string | null;
@@ -85,7 +86,6 @@ export interface Change {
 export interface TenderDetail extends TenderRow {
     reference: string | null;
     status: string;
-    nature: string;
     method_label: string | null;
     organisation: string | null;
     app_id: string | null;
@@ -126,12 +126,4 @@ export interface Page<T> {
     total: number;
     prev_page_url: string | null;
     next_page_url: string | null;
-}
-
-export interface Plan {
-    id: number;
-    code: string;
-    name: string;
-    features: Record<string, number | null>;
-    prices: Record<string, string>;
 }

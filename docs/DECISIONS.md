@@ -26,3 +26,12 @@
 | 2026-12-22 | While no mail account is set, the verify page says so and gives the support address. An admin can verify a user | Saying that a link was sent would be false |
 | 2026-12-22 | Daytime checks of e-GP run three times (09:00, 15:00, 21:00), not hourly as in section 6.2. The times are in config | The owner wants fewer visits, so that e-GP does not block us |
 | 2026-12-22 | The night pass reads back to the start of the last whole pass, not to the first page it knows | A daytime check reads 5 pages. Stopping at those would have missed every new tender below them |
+| 2026-12-22 | The app is a tool of geckox.net: one account, one checkout, one admin. Its own sign-up, payments, coupons, invoices, legal pages, menu and footer are removed | The owner's direction. It replaces the earlier rows about payments, email checks and admin roles |
+| 2026-12-22 | The product page is `geckox.net/tenders`, the app stays at `/tender` | A real folder named `tender` on the server hides any main-site page with that address |
+| 2026-12-22 | Packages of 1, 6 and 12 months, one payment, no automatic renewal. The trial is 7 days of Pro. Prices are kept and are changed in the main admin | The owner asked for the trial and terms. A trial has no extra days; a paid package has 3 |
+| 2026-12-22 | The data admin still asks for a code from the phone | It can stop the collector and see customers, and it shares an origin with the main site |
+| 2026-12-22 | Figures printed in the notice replace our predictions, with their source shown. They never give a final pass | Many notices state turnover, experience and liquid assets. Rules 9 to 11 |
+| 2026-12-22 | A figure that a notice gives with two different values is not used | We cannot tell which lot it belongs to |
+| 2026-12-22 | Goods and services tenders are listed, and only Works are matched | The list already brings them, and the matching rules are for construction |
+| 2026-12-22 | The list of papers and steps is general guidance in our own words, without clause numbers, and says the tender document decides | No invented requirements |
+| 2026-12-22 | An older account here joins a geckox.net account only when that email is verified there | Otherwise anyone could take over an account by typing its email |

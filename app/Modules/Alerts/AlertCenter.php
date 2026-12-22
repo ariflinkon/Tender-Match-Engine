@@ -78,7 +78,8 @@ final class AlertCenter
     private function available(User $user, Company $company, array $wanted): array
     {
         return array_values(array_filter($wanted, fn (string $channel): bool => match ($channel) {
-            'email' => $user->hasVerifiedEmail(),
+            // The address of their geckox.net account, where the licence and invoices go as well.
+            'email' => $user->geckox_id !== null,
             'push' => filled(config('tender.push.private_key')) && PushSubscription::query()->where('user_id', $user->id)->exists(),
             'telegram' => filled(config('tender.telegram.token')) && $this->access->allows($company, 'telegram') && TelegramLink::query()->where('user_id', $user->id)->whereNotNull('chat_id')->exists(),
             default => false,

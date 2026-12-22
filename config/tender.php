@@ -5,7 +5,10 @@ return [
     // Page routes in the built assets carry it too, so a change needs a new build.
     'base_path' => trim((string) env('APP_BASE_PATH', ''), '/'),
 
-    'trial_days' => 14,
+    // geckox.net holds the account, the packages and the payments. The secret is TENDER_TOOL_SECRET there.
+    'site' => ['url' => env('GECKOX_URL', 'https://geckox.net'), 'tool' => 'geckox-tender', 'secret' => env('GECKOX_TOOL_SECRET')],
+
+    // Days after the end in which nothing is locked yet.
     'grace_days' => 3,
     // Fewer days than this before closing leaves no time to fix a gap.
     'fix_days' => 5,
@@ -29,13 +32,6 @@ return [
         // The only hosts a browser subscription may point at.
         'hosts' => ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com', 'notify.windows.com'],
     ],
-
-    // "none" until EPS documents arrive. "fake" works outside production only.
-    'payment_gateway' => env('PAYMENT_GATEWAY', 'none'),
-    // What the fake gateway answers in browser tests, such as paid.
-    'fake_payment' => env('PAYMENT_FAKE_RESULT'),
-    'eps' => ['hash_key' => env('EPS_IPN_KEY')],
-    'license_provider' => env('LICENSE_PROVIDER', 'none'),
 
     'admin_ips' => array_values(array_filter(array_map('trim', explode(',', (string) env('ADMIN_ALLOWED_IPS', ''))))),
 
