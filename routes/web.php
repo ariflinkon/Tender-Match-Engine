@@ -15,11 +15,13 @@ use App\Http\Controllers\PlanController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\SignInController;
+use App\Http\Controllers\SiteAdminController;
 use App\Http\Controllers\SiteFeedController;
 use App\Http\Controllers\SiteSetupController;
 use App\Http\Controllers\SupportConsentController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\VaultController;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Modules\Companies\ProfileSections;
 use App\Modules\Site\MainSite;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +43,8 @@ Route::post('site/setup', [SiteSetupController::class, 'show'])->middleware('thr
 Route::post('site/setup/save', [SiteSetupController::class, 'store'])->middleware('throttle:600,1,site.setup.save')->name('site.setup.save');
 Route::post('site/tenders', [SiteFeedController::class, 'index'])->middleware('throttle:600,1,site.tenders')->name('site.tenders');
 Route::post('site/tenders/{tender}', [SiteFeedController::class, 'show'])->whereNumber('tender')->middleware('throttle:600,1,site.tenders.show')->name('site.tenders.show');
+// The same data screens inside the main admin of geckox.net (Cloud projects). Each call is signed.
+Route::post('site/admin/{action}', SiteAdminController::class)->where('action', '[a-z/-]+')->withoutMiddleware(HandleInertiaRequests::class)->middleware('throttle:300,1,site.admin')->name('site.admin');
 Route::get('calendar/{user}/{key}.ics', [CalendarController::class, 'feed'])->whereNumber('user')->middleware('throttle:60,1,calendar.feed')->name('calendar.feed');
 Route::post('language', [PublicController::class, 'language'])->name('language');
 Route::get('app.webmanifest', [PublicController::class, 'manifest'])->name('manifest');
