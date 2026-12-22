@@ -355,3 +355,31 @@ async function signIn(page: Page, name: string) {
     await page.getByRole('button', { name: 'লগইন' }).click();
     await expect(page).toHaveURL(/dashboard/);
 }
+
+test('a new admin turns on the two-step code', async ({ page }, info) => {
+    const problems = watch(page);
+    const name = `owner-${info.project.name}`;
+    await signIn(page, name);
+    artisan(
+        `App\\Models\\User::where('email', 'like', '${name}-%')->latest('id')->first()->forceFill(['admin_role' => 'super_admin'])->save();`,
+    );
+    await page.goto('settings/account');
+    await page.getByRole('button', { name: 'দুই ধাপের লগইন চালু করুন' }).click();
+    // The password is asked for first, and then the page comes back.
+    await page.getByLabel('পাসওয়ার্ড', { exact: true }).fill('long-Test-pass-91');
+    await page.locator('form').getByRole('button').last().click();
+    await expect(page).toHaveURL(/settings\/account/);
+    await page.getByRole('button', { name: 'দুই ধাপের লগইন চালু করুন' }).click();
+    await expect(page.getByAltText('দুই ধাপের লগইনের QR কোড')).toBeVisible();
+    const code = (): string =>
+        artisan(
+            `echo app(PragmaRX\\Google2FA\\Google2FA::class)->getCurrentOtp(Laravel\\Fortify\\Fortify::currentEncrypter()->decrypt(App\\Models\\User::where('email', 'like', '${name}-%')->latest('id')->first()->two_factor_secret));`,
+        ).trim();
+    await page.getByLabel('৬ সংখ্যার কোড').fill(code());
+    await page.getByRole('button', { name: 'নিশ্চিত করুন' }).click();
+    await expect(page.getByText('দুই ধাপের লগইন চালু আছে।')).toBeVisible();
+    await page.getByRole('button', { name: 'উদ্ধার কোড দেখুন' }).click();
+    await expect(page.locator('pre')).toContainText('-');
+    await fits(page);
+    expect(problems).toEqual([]);
+});
