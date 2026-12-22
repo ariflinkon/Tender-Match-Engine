@@ -139,3 +139,9 @@ Artisan::command('app:status', function (EgpPublicSource $portal): void {
         ['Address seen for the latest visitor', DB::table('sessions')->latest('last_activity')->value('ip_address') ?? 'none yet'],
     ]);
 })->purpose('One look at how the live app is doing');
+
+Artisan::command('admin:candidates', function (): void {
+    $this->table(['ID', 'Name', 'Email', 'Signed up (UTC)', 'Role'], User::query()->latest('id')->limit(10)->get()->map(fn (User $user): array => [
+        $user->id, $user->name, preg_replace('/^(.{3}).*(.{3}@)/', '$1...$2', $user->email), $user->created_at->toDateTimeString(), $user->admin_role ?? '-',
+    ]));
+})->purpose('The newest accounts with part of the email hidden, to tell whose is whose before admin:grant');
