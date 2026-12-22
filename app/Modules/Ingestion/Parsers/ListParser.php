@@ -7,7 +7,7 @@ use App\Modules\Ingestion\ParseFailed;
 /** Rows from /TenderDetailsServlet. */
 final class ListParser
 {
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     /** @return array{rows: list<array<string, mixed>>, total_pages: int} */
     public static function parse(string $html): array
@@ -29,13 +29,13 @@ final class ListParser
             [$published, $closes] = Html::pieces($cells[5]) + ['', ''];
             $rows[] = [
                 'external_id' => $id,
-                'reference' => $reference,
-                'status' => $status ?: 'Live',
-                'nature' => Html::pieces($cells[2])[0] ?? throw new ParseFailed('No nature in a list row'),
+                'reference' => mb_substr($reference, 0, 250),
+                ...Html::status($status ?: 'Live'),
+                'nature' => mb_substr(Html::pieces($cells[2])[0] ?? throw new ParseFailed('No nature in a list row'), 0, 60),
                 'title' => Html::text($xpath->query('.//span[starts-with(@id, "tenderBrief_")]', $row)->item(0), 1000),
                 'ministry' => $office[0] ?? null,
-                'office' => $office === [] ? null : $office[count($office) - 1],
-                'procurement_type' => $type,
+                'office' => $office === [] ? null : mb_substr($office[count($office) - 1], 0, 250),
+                'procurement_type' => mb_substr($type, 0, 20),
                 'method' => Html::method($method),
                 'published_at' => Html::requireTime($published, 'publishing time'),
                 'closes_at' => Html::requireTime($closes, 'closing time'),

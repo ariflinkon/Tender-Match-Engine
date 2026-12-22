@@ -11,7 +11,9 @@ use App\Modules\Ingestion\Parsers\NoticeParser;
 use App\Modules\Ingestion\Sources\EgpPublicSource;
 use App\Modules\Tenders\Models\Tender;
 use App\Modules\Tenders\TenderWriter;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Works through a run in short turns, because the host allows no permanent worker.
@@ -73,6 +75,11 @@ final class Collector
             if ($wait->getCode() > count(config('collector.backoff_minutes')) || str_contains($wait->getMessage(), 'daily request cap')) {
                 $this->finish($run, 'ended', $wait->getMessage());
             }
+        } catch (Throwable $error) {
+            // Left running, the next turn would ask the portal for the same page again, every minute.
+            report($error);
+            $this->finish($run, 'ended', 'Stopped by an error in the app: '.class_basename($error));
+            $this->admins->send('টেন্ডার সংগ্রহ থেমে গেছে', "রান {$run->id} একটি ভুলের কারণে শেষ করা হয়েছে। পরের নির্ধারিত সময়ে আবার শুরু হবে।", "run-error:{$run->id}");
         }
     }
 
@@ -87,6 +94,9 @@ final class Collector
                 $this->detail($id);
                 $run->found++;
             } catch (ParseFailed) {
+                $run->failed++;
+            } catch (QueryException $error) {
+                report($error);
                 $run->failed++;
             }
             array_shift($cursor['queue']);
@@ -111,7 +121,15 @@ final class Collector
         $known = 0;
         $since = $cursor['since'] ?? null;
         foreach ($list['rows'] as $row) {
-            $tender = $this->writer->saveListRow(EgpPublicSource::NAME, $row);
+            try {
+                $tender = $this->writer->saveListRow(EgpPublicSource::NAME, $row);
+            } catch (QueryException $error) {
+                // One tender that cannot be saved must not hold back the others.
+                report($error);
+                $run->failed++;
+
+                continue;
+            }
             $known += $tender->wasRecentlyCreated || ($since !== null && ($since === '' || $tender->created_at->gte($since))) ? 0 : 1;
             if ($row['nature'] === 'Works' && $this->writer->looksStale($tender, $row)) {
                 $cursor['queue'][] = $row['external_id'];

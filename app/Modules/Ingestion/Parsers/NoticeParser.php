@@ -13,7 +13,7 @@ use DOMXPath;
  */
 final class NoticeParser
 {
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     /** Consultant and quotation notices word some labels differently, so each field lists what it may be called. */
     private const LABELS = [
@@ -70,6 +70,7 @@ final class NoticeParser
         }
         $time = fn (string $field): ?CarbonImmutable => $text($field) === null ? null : Html::requireTime($text($field), $field);
 
+        $status = Html::status((string) $text('status'));
         $package = Html::pieces($value('package'));
         $packageNo = array_shift($package) ?? throw new ParseFailed('The notice has no package number');
         $title = trim(implode(' ', $package)) ?: $text('description', 1000) ?? $packageNo;
@@ -79,7 +80,7 @@ final class NoticeParser
         return [
             'external_id' => $expectedId,
             'reference' => $text('reference'),
-            'status' => $text('status', 30),
+            'status' => $status['status'],
             'nature' => $text('nature', 60),
             'procurement_type' => $text('procurement_type', 20),
             'method' => Html::method($text('method_label', 120)),
@@ -108,7 +109,7 @@ final class NoticeParser
             // Bids are per lot, so the first lot stands for a multi-lot tender only when there is one.
             'security_amount' => count($lots) === 1 ? (array_values($securities)[0] ?? null) : null,
             'duration_months' => self::months($lots),
-            'amendment_no' => self::amendment($xpath),
+            'amendment_no' => max($status['amendment_no'], self::amendment($xpath)),
             'lots' => $lots,
         ];
     }
