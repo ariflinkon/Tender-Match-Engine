@@ -34,7 +34,9 @@ final class Collector
             return null;
         }
         $cursor = match ($kind) {
-            'sweep', 'light' => ['page' => 1, 'last_page' => config($kind === 'light' ? 'collector.light_pages' : 'collector.max_list_pages'), 'queue' => []],
+            'sweep', 'light' => ['page' => 1, 'last_page' => config($kind === 'light' ? 'collector.light_pages' : 'collector.max_list_pages'), 'queue' => [],
+                // The daytime checks read a few pages only, so the night goes back past them to where the last whole pass began.
+                'since' => $kind === 'sweep' ? SourceRun::query()->where('kind', 'sweep')->where('status', 'done')->latest('id')->first()?->created_at?->toIso8601String() ?? '' : null],
             // Tracked tenders and those closing within a week, then nothing else.
             'recheck' => ['page' => null, 'queue' => Tender::query()->open()->where('source', EgpPublicSource::NAME)->where('nature', 'Works')->where('detail_fetched_at', '<', now()->subHours(12))
                 ->where(fn ($query) => $query->where('closes_at', '<', now()->addDays(7))->orWhereIn('id', DB::table('tracked_tenders')->select('tender_id')))->pluck('external_id')->all()],
@@ -107,14 +109,15 @@ final class Collector
             return true;
         }
         $known = 0;
+        $since = $cursor['since'] ?? null;
         foreach ($list['rows'] as $row) {
             $tender = $this->writer->saveListRow(EgpPublicSource::NAME, $row);
-            $known += $tender->wasRecentlyCreated ? 0 : 1;
+            $known += $tender->wasRecentlyCreated || ($since !== null && ($since === '' || $tender->created_at->gte($since))) ? 0 : 1;
             if ($row['nature'] === 'Works' && $this->writer->looksStale($tender, $row)) {
                 $cursor['queue'][] = $row['external_id'];
             }
         }
-        // A page we knew already means the new tenders are done.
+        // A page of tenders from before then means the new ones are done.
         $reachedKnown = $list['rows'] !== [] && $known === count($list['rows']);
         $cursor['page'] = $reachedKnown || $cursor['page'] >= $list['total_pages'] ? null : $cursor['page'] + 1;
         $run->pages++;

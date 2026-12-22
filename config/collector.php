@@ -13,6 +13,8 @@ return [
     'job_seconds' => 35,
     'backoff_minutes' => [1, 5, 15, 60],
     'raw_page_days' => 30,
+    // Daytime checks of the newest pages, in Bangladesh time. The owner wants few of them, so that e-GP is not visited too often.
+    'light_times' => array_values(array_filter(array_map('trim', explode(',', (string) env('COLLECTOR_LIGHT_TIMES', '09:00,15:00,21:00'))))),
     'light_pages' => 5,
     'max_list_pages' => 150,
     'allowed_hosts' => ['www.eprocure.gov.bd'],

@@ -21,7 +21,7 @@ In every command below, `php` means `/opt/alt/php84/usr/bin/php`, run inside the
 
 ## Start collecting tenders
 
-Admin, Collector, write a reason, press Start. It then runs by itself: new tenders every hour from 08:00 to 23:00, a full pass at 00:30.
+Admin, Collector, write a reason, press Start. It then runs by itself: new tenders at 09:00, 15:00 and 21:00 Bangladesh time, and a full pass at 00:30. To change the daytime checks, set `COLLECTOR_LIGHT_TIMES=09:00,15:00,21:00` in `.env` and run `php artisan config:cache`.
 
 It stops itself on a 401, 403, 429, CAPTCHA or login redirect on a data page, and stays stopped. Read the reason and look at the portal in your own browser before you start it again. Never work around a block.
 

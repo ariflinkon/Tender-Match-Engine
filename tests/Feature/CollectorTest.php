@@ -17,6 +17,7 @@ use App\Modules\Ingestion\RobotsRules;
 use App\Modules\Tenders\Models\Tender;
 use App\Modules\Tenders\TenderAmended;
 use Database\Seeders\ReferenceSeeder;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -187,4 +188,35 @@ it('reads a notice whose closing label leaves out the words before it', function
 
     expect($notice['closes_at']->toDateTimeString())->toBe('2026-12-21 17:00:00')
         ->and($notice['opens_at']->toDateTimeString())->toBe('2026-12-22 05:00:00');
+});
+
+it('visits e-GP three times in the day, at the times in config', function () {
+    $times = collect(app(Schedule::class)->events())->filter(fn ($event) => str_starts_with((string) $event->description, 'light'))->map(fn ($event) => $event->expression.' '.$event->timezone)->values()->all();
+
+    expect($times)->toBe(['0 9 * * * Asia/Dhaka', '0 15 * * * Asia/Dhaka', '0 21 * * * Asia/Dhaka']);
+});
+
+it('reads past the pages a daytime check has seen, back to the last whole pass', function () {
+    config(['collector.max_list_pages' => 3, 'collector.light_pages' => 1]);
+    portal(['list' => str_replace('<input type="hidden" id="totalPages" value="1">', '<input type="hidden" id="totalPages" value="9">', savedPage('list.html'))]);
+    resumeCollector();
+    $listed = fn (): int => Http::recorded(fn ($request) => str_contains($request->url(), 'TenderDetailsServlet'))->count();
+
+    // The first whole pass has nothing to compare with, so it reads all it may.
+    runCollector();
+    expect($listed())->toBe(3);
+
+    // A daytime check stores tenders that are newer than that pass.
+    $this->travel(12)->hours();
+    Tender::query()->update(['created_at' => now()]);
+    runCollector('light');
+    expect($listed())->toBe(4);
+    $this->travel(1)->hours();
+    runCollector();
+    expect($listed())->toBe(7);
+
+    // Nothing is newer than the last whole pass, so one page is enough.
+    $this->travel(12)->hours();
+    runCollector();
+    expect($listed())->toBe(8);
 });

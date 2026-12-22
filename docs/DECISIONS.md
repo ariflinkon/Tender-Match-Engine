@@ -24,3 +24,5 @@
 | 2026-12-22 | The collector starts paused, and each start needs a written reason from an admin | Rule 5, and the owner should choose the first live run |
 | 2026-12-22 | The live database began with the 50 notices saved in Phase 0, read from disk | Real public notices, with no new request to e-GP |
 | 2026-12-22 | While no mail account is set, the verify page says so and gives the support address. An admin can verify a user | Saying that a link was sent would be false |
+| 2026-12-22 | Daytime checks of e-GP run three times (09:00, 15:00, 21:00), not hourly as in section 6.2. The times are in config | The owner wants fewer visits, so that e-GP does not block us |
+| 2026-12-22 | The night pass reads back to the start of the last whole pass, not to the first page it knows | A daytime check reads 5 pages. Stopping at those would have missed every new tender below them |

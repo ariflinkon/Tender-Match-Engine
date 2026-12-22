@@ -35,7 +35,9 @@ $matchAll = fn (Access $access) => Company::query()->whereNull('suspended_at')->
 Schedule::call(fn (Collector $collector) => $collector->start('sweep'))->name('sweep')->timezone($dhaka)->dailyAt('00:30');
 Schedule::call(fn (Collector $collector) => $collector->start('amendments'))->name('amendments')->timezone($dhaka)->dailyAt('03:30')->when(fn () => now('Asia/Dhaka')->dayOfYear % 3 === 0);
 Schedule::call(fn (Collector $collector) => $collector->start('recheck'))->name('recheck')->timezone($dhaka)->dailyAt('05:30');
-Schedule::call(fn (Collector $collector) => $collector->start('light'))->name('light')->timezone($dhaka)->hourlyAt(5)->between('08:00', '23:10');
+foreach (config('collector.light_times') as $time) {
+    Schedule::call(fn (Collector $collector) => $collector->start('light'))->name("light-$time")->timezone($dhaka)->dailyAt($time);
+}
 Schedule::call(function (EgpPublicSource $portal, CircuitBreaker $circuit): void {
     if ($circuit->state(EgpPublicSource::NAME)->circuit === 'running') {
         try {
