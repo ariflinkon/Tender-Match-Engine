@@ -13,6 +13,9 @@ class Invoice extends Model
     protected function casts(): array
     {
         return [
+            'subtotal' => 'decimal:2',
+            'vat' => 'decimal:2',
+            'total' => 'decimal:2',
             'lines' => 'array',
             'issued_at' => 'datetime',
         ];

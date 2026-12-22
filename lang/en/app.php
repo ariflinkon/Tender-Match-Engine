@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'meta_description' => 'Government Works tenders in Bangladesh that fit your construction company, with gaps and closing times, every morning.',
     'page_expired' => 'The page was open too long. Please try again.',
     'suspended' => 'This account is suspended. Please contact support.',
     'read_only' => 'Your plan has ended, so this is view only. Your data is safe. Renew to make changes.',

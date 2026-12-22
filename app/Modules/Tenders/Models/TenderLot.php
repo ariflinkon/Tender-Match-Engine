@@ -13,6 +13,7 @@ class TenderLot extends Model
     protected function casts(): array
     {
         return [
+            'security_amount' => 'decimal:2',
             'starts_on' => 'date:Y-m-d',
             'completes_on' => 'date:Y-m-d',
         ];

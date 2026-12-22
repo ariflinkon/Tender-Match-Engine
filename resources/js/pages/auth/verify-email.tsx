@@ -1,46 +1,24 @@
-// Components
-import { Form, Head } from '@inertiajs/react';
-import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
-import { logout } from '@/routes';
-import { send } from '@/routes/verification';
+import { Head, usePage } from '@inertiajs/react';
+import { Form } from '@/components/form';
+import { Notice, Title } from '@/components/ui';
+import { useText } from '@/lib/i18n';
+import type { Shared } from '@/types';
 
-export default function VerifyEmail({ status }: { status?: string }) {
+export default function VerifyEmail({ status }: { status: string | null }) {
+    const { t } = useText();
+    const { auth, supportEmail } = usePage<Shared>().props;
+
     return (
         <>
-            <Head title="Email verification" />
-
+            <Head title={t('auth.verify')} />
+            <Title note={t('auth.verify_note', { email: auth.user?.email ?? '' })}>{t('auth.verify')}</Title>
             {status === 'verification-link-sent' && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    A new verification link has been sent to the email address
-                    you provided during registration.
-                </div>
+                <Notice tone="good" className="mb-5">
+                    {t('auth.verify_sent')}
+                </Notice>
             )}
-
-            <Form {...send.form()} className="space-y-6 text-center">
-                {({ processing }) => (
-                    <>
-                        <Button disabled={processing} variant="secondary">
-                            {processing && <Spinner />}
-                            Resend verification email
-                        </Button>
-
-                        <TextLink
-                            href={logout()}
-                            className="mx-auto block text-sm"
-                        >
-                            Log out
-                        </TextLink>
-                    </>
-                )}
-            </Form>
+            <Form action="/email/verification-notification" submit={t('auth.verify_again')} fields={[]} />
+            <p className="mt-6 text-soft">{t('auth.verify_help', { email: supportEmail })}</p>
         </>
     );
 }
-
-VerifyEmail.layout = {
-    title: 'Email verification',
-    description:
-        'Please verify your email address by clicking on the link we just emailed to you.',
-};

@@ -1,117 +1,38 @@
-import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
-import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
-import { register } from '@/routes';
-import { store } from '@/routes/login';
-import { request } from '@/routes/password';
-import PasskeyVerify from '@/components/passkey-verify';
+import { Head, Link } from '@inertiajs/react';
+import { Form } from '@/components/form';
+import { Notice, Title } from '@/components/ui';
+import { useText } from '@/lib/i18n';
+import { to } from '@/lib/path';
 
-type Props = {
-    status?: string;
-    canResetPassword: boolean;
-};
+export default function Login({ status }: { status: string | null }) {
+    const { t } = useText();
 
-export default function Login({ status, canResetPassword }: Props) {
     return (
         <>
-            <Head title="Log in" />
-
-            <PasskeyVerify />
-
-            <Form
-                {...store.form()}
-                resetOnSuccess={['password']}
-                className="flex flex-col gap-6"
-            >
-                {({ processing, errors }) => (
-                    <>
-                        <div className="grid gap-6">
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    name="email"
-                                    required
-                                    autoFocus
-                                    tabIndex={1}
-                                    autoComplete="email"
-                                    placeholder="email@example.com"
-                                />
-                                <InputError message={errors.email} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <div className="flex items-center">
-                                    <Label htmlFor="password">Password</Label>
-                                    {canResetPassword && (
-                                        <TextLink
-                                            href={request()}
-                                            className="ml-auto text-sm"
-                                            tabIndex={5}
-                                        >
-                                            Forgot your password?
-                                        </TextLink>
-                                    )}
-                                </div>
-                                <PasswordInput
-                                    id="password"
-                                    name="password"
-                                    required
-                                    tabIndex={2}
-                                    autoComplete="current-password"
-                                    placeholder="Password"
-                                />
-                                <InputError message={errors.password} />
-                            </div>
-
-                            <div className="flex items-center space-x-3">
-                                <Checkbox
-                                    id="remember"
-                                    name="remember"
-                                    tabIndex={3}
-                                />
-                                <Label htmlFor="remember">Remember me</Label>
-                            </div>
-
-                            <Button
-                                type="submit"
-                                className="mt-4 w-full"
-                                tabIndex={4}
-                                disabled={processing}
-                                data-test="login-button"
-                            >
-                                {processing && <Spinner />}
-                                Log in
-                            </Button>
-                        </div>
-
-                        <div className="text-center text-sm text-muted-foreground">
-                            Don't have an account?{' '}
-                            <TextLink href={register()} tabIndex={5}>
-                                Sign up
-                            </TextLink>
-                        </div>
-                    </>
-                )}
-            </Form>
-
+            <Head title={t('auth.login')} />
+            <Title>{t('auth.login')}</Title>
             {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
+                <Notice tone="good" className="mb-5">
                     {status}
-                </div>
+                </Notice>
             )}
+            <Form
+                action="/login"
+                submit={t('auth.login')}
+                fields={[
+                    { name: 'email', label: t('auth.email'), type: 'email', autoComplete: 'username' },
+                    { name: 'password', label: t('auth.password'), type: 'password', autoComplete: 'current-password' },
+                    { name: 'remember', label: t('auth.remember'), type: 'check' },
+                ]}
+            />
+            <p className="mt-6 flex flex-wrap gap-x-6 gap-y-2">
+                <Link className="link" href={to('/register')}>
+                    {t('auth.new_here')}
+                </Link>
+                <Link className="link" href={to('/forgot-password')}>
+                    {t('auth.forgot')}
+                </Link>
+            </p>
         </>
     );
 }
-
-Login.layout = {
-    title: 'Log in to your account',
-    description: 'Enter your email and password below to log in',
-};

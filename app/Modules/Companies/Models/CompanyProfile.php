@@ -14,6 +14,8 @@ class CompanyProfile extends Model
     protected function casts(): array
     {
         return [
+            'min_value' => 'decimal:2',
+            'max_value' => 'decimal:2',
             'founded_on' => 'date:Y-m-d',
             'egp_expires_on' => 'date:Y-m-d',
             'trade_licence' => 'encrypted',

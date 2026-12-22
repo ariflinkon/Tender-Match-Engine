@@ -13,6 +13,8 @@ class RequirementCheck extends Model
     protected function casts(): array
     {
         return [
+            'min' => 'decimal:2',
+            'max' => 'decimal:2',
             'have' => 'encrypted',
             'short' => 'encrypted',
         ];

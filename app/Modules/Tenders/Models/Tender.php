@@ -17,6 +17,8 @@ class Tender extends Model
     protected function casts(): array
     {
         return [
+            'document_price' => 'decimal:2',
+            'security_amount' => 'decimal:2',
             'published_at' => 'datetime',
             'document_last_sale_at' => 'datetime',
             'meeting_at' => 'datetime',

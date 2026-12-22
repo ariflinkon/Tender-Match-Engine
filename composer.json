@@ -11,7 +11,6 @@
         "laravel/fortify": "^1.45.0",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
-        "laravel/wayfinder": "^0.1.14",
         "brick/math": "^0.14 || ^0.15 || ^0.16 || ^1.0"
     },
     "require-dev": {

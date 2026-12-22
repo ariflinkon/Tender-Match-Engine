@@ -14,6 +14,8 @@ class PastContract extends Model
     protected function casts(): array
     {
         return [
+            'value' => 'decimal:2',
+            'jv_share' => 'decimal:2',
             'work_types' => 'array',
             'is_public' => 'boolean',
             'has_certificate' => 'boolean',

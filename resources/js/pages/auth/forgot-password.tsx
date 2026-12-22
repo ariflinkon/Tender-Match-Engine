@@ -1,69 +1,31 @@
-// Components
-import { Form, Head } from '@inertiajs/react';
-import { LoaderCircle } from 'lucide-react';
-import InputError from '@/components/input-error';
-import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { login } from '@/routes';
-import { email } from '@/routes/password';
+import { Head, Link } from '@inertiajs/react';
+import { Form } from '@/components/form';
+import { Notice, Title } from '@/components/ui';
+import { useText } from '@/lib/i18n';
+import { to } from '@/lib/path';
 
-export default function ForgotPassword({ status }: { status?: string }) {
+export default function ForgotPassword({ status }: { status: string | null }) {
+    const { t } = useText();
+
     return (
         <>
-            <Head title="Forgot password" />
-
+            <Head title={t('auth.forgot')} />
+            <Title note={t('auth.forgot_note')}>{t('auth.forgot')}</Title>
             {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
+                <Notice tone="good" className="mb-5">
                     {status}
-                </div>
+                </Notice>
             )}
-
-            <div className="space-y-6">
-                <Form {...email.form()}>
-                    {({ processing, errors }) => (
-                        <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    name="email"
-                                    autoComplete="off"
-                                    autoFocus
-                                    placeholder="email@example.com"
-                                />
-
-                                <InputError message={errors.email} />
-                            </div>
-
-                            <div className="my-6 flex items-center justify-start">
-                                <Button
-                                    className="w-full"
-                                    disabled={processing}
-                                    data-test="email-password-reset-link-button"
-                                >
-                                    {processing && (
-                                        <LoaderCircle className="h-4 w-4 animate-spin" />
-                                    )}
-                                    Email password reset link
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </Form>
-
-                <div className="space-x-1 text-center text-sm text-muted-foreground">
-                    <span>Or, return to</span>
-                    <TextLink href={login()}>log in</TextLink>
-                </div>
-            </div>
+            <Form
+                action="/forgot-password"
+                submit={t('auth.send_link')}
+                fields={[{ name: 'email', label: t('auth.email'), type: 'email', autoComplete: 'username' }]}
+            />
+            <p className="mt-6">
+                <Link className="link" href={to('/login')}>
+                    {t('auth.back')}
+                </Link>
+            </p>
         </>
     );
 }
-
-ForgotPassword.layout = {
-    title: 'Forgot password',
-    description: 'Enter your email to receive a password reset link',
-};

@@ -32,6 +32,8 @@ return [
 
     // "none" until EPS documents arrive. "fake" works outside production only.
     'payment_gateway' => env('PAYMENT_GATEWAY', 'none'),
+    // What the fake gateway answers in browser tests, such as paid.
+    'fake_payment' => env('PAYMENT_FAKE_RESULT'),
     'eps' => ['hash_key' => env('EPS_IPN_KEY')],
     'license_provider' => env('LICENSE_PROVIDER', 'none'),
 

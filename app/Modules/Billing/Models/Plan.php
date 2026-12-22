@@ -12,6 +12,7 @@ class Plan extends Model
     protected function casts(): array
     {
         return [
+            'monthly_price' => 'decimal:2',
             'active' => 'boolean',
         ];
     }

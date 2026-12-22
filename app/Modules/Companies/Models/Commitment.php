@@ -14,6 +14,8 @@ class Commitment extends Model
     protected function casts(): array
     {
         return [
+            'contract_value' => 'decimal:2',
+            'billed' => 'decimal:2',
             'expected_completion' => 'date:Y-m-d',
         ];
     }

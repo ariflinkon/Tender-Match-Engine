@@ -22,6 +22,10 @@ final class FakeGateway implements PaymentGateway
 
     public function start(Payment $payment, string $returnUrl): string
     {
+        if (config('tender.fake_payment') !== null) {
+            self::answer($payment, config('tender.fake_payment'));
+        }
+
         return $returnUrl;
     }
 
