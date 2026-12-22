@@ -7,9 +7,9 @@ use App\Modules\Billing\Access;
 use App\Modules\Companies\CurrentCompany;
 use App\Modules\Companies\Models\Company;
 use App\Modules\Companies\Models\Invitation;
-use App\Modules\Matching\MatchCompany;
-use App\Modules\Site\Entitlements;
+use App\Modules\Companies\NewCompany;
 use App\Modules\Site\MainSite;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Message;
@@ -25,48 +25,31 @@ class CompanyController extends Controller
 {
     public function __construct(private AuditLogger $audit) {}
 
-    public function create(Request $request, Entitlements $entitlements): Response|HttpResponse
+    /** One more company. The first one is set up on geckox.net, the same way for every tool. */
+    public function create(Request $request): Response|HttpResponse
     {
-        $user = $request->user();
-        $entitlements->refresh($user);
-        // Nothing to set up before a trial or a package is chosen on the main site.
-        if ($user->access === null && $user->companies()->doesntExist()) {
-            return Inertia::location(MainSite::url(MainSite::tool('plans')));
-        }
-
-        return Inertia::render('companies/create', ['first' => $user->companies()->doesntExist(), ...TenderController::lists()]);
+        return $this->owned($request)->isEmpty() ? Inertia::location(MainSite::url(MainSite::tool('start'))) : Inertia::render('companies/create', TenderController::lists());
     }
 
-    /** Three answers are enough for the first matches: the name, the kinds of work and the districts. */
-    public function store(Request $request, Entitlements $entitlements, Access $access): RedirectResponse
+    public function store(Request $request, NewCompany $new, Access $access): RedirectResponse
     {
-        $user = $request->user();
-        $data = $request->validate([
-            'name' => 'required|string|max:250', 'work_types' => 'required|array|min:1|max:13', 'work_types.*' => 'exists:work_types,code', 'districts' => 'required|array|min:1|max:64', 'districts.*' => 'exists:districts,code',
-        ]);
-        $owned = $user->companies()->wherePivot('role', 'owner')->get();
-        $allowed = $owned->isEmpty() ? 1 : $owned->max(fn (Company $company): int => $access->canWrite($company) ? $access->limit($company, 'companies') ?? PHP_INT_MAX : 1);
-        if ($owned->count() >= $allowed) {
+        $owned = $this->owned($request);
+        if ($owned->isEmpty()) {
+            return redirect()->route('companies.create');
+        }
+        $data = $request->validate(['name' => 'required|string|max:250'] + NewCompany::RULES);
+        if ($owned->count() >= $owned->max(fn (Company $company): int => $access->canWrite($company) ? $access->limit($company, 'companies') ?? PHP_INT_MAX : 1)) {
             throw ValidationException::withMessages(['name' => __('app.company_limit')]);
         }
-
-        $company = DB::transaction(function () use ($user, $data, $owned, $entitlements): Company {
-            $company = Company::query()->create(['name' => $data['name']]);
-            $company->users()->attach($user, ['role' => 'owner']);
-            $company->profile()->create(['work_types' => $data['work_types'], 'districts' => $data['districts']]);
-            $user->update(['current_company_id' => $company->id]);
-            // Extra companies are covered by the plan of the first one.
-            if ($owned->isEmpty()) {
-                $entitlements->apply($company, $user->access);
-            }
-
-            return $company;
-        });
-        $this->audit->record('company.created', [], $user->id, $company->id);
-        // Straight away, so the first page already shows matches.
-        MatchCompany::dispatchSync($company->id);
+        $new->another($request->user(), $data);
 
         return redirect()->route('dashboard')->with('success', __('app.company_created'));
+    }
+
+    /** @return Collection<int, Company> */
+    private function owned(Request $request): Collection
+    {
+        return $request->user()->companies()->wherePivot('role', 'owner')->get();
     }
 
     public function switch(Request $request, int $company): RedirectResponse

@@ -306,7 +306,6 @@ export default {
     'company.new': 'New company',
     'company.none': 'Clear all',
     'company.see': 'Show my tenders',
-    'company.start': 'Three answers, then today’s tenders',
     'company.start_note': 'It takes a minute. The rest can wait.',
     'company.where': 'Which districts do you want to work in?',
     'company.works': 'What kind of work do you do?',

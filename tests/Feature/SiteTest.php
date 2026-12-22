@@ -19,28 +19,12 @@ beforeEach(function () {
     Http::preventStrayRequests();
 });
 
-/** @return array<string, mixed> */
-function siteAnswer(array $user = [], ?array $access = [], string $area = 'app'): array
-{
-    return ['ok' => true, 'area' => $area, 'user' => $user + ['id' => 12, 'name' => 'Test Person', 'email' => 'person@example.com', 'email_verified' => false, 'phone' => null, 'company' => null, 'locale' => 'bn', 'admin' => false],
-        'access' => $access === null ? null : $access + ['license' => 'LIC-1', 'plan' => 'pro', 'trial' => false, 'starts_at' => time() - 60, 'ends_at' => time() + 30 * 86400, 'active' => true]];
-}
-
 /** Goes to the main site and comes back with a code. */
 function signInFromSite(string $start = '/login'): TestResponse
 {
     parse_str((string) parse_url(test()->get($start)->headers->get('Location'), PHP_URL_QUERY), $query);
 
     return test()->get('/sso?code=abc123&state='.$query['state']);
-}
-
-function fromSite(string $path, array $data, string $secret = 'shared-secret', int $age = 0, string $direction = 'site-to-tool'): TestResponse
-{
-    $body = json_encode((object) $data);
-    $time = (string) (time() - $age);
-
-    return test()->call('POST', $path, [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_GX_TIMESTAMP' => $time,
-        'HTTP_X_GX_SIGNATURE' => hash_hmac('sha256', "$direction\n$path\n$time\n".hash('sha256', $body), $secret)], $body);
 }
 
 it('has no public pages of its own', function () {

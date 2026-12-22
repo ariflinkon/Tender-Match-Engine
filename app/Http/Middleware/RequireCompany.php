@@ -19,7 +19,7 @@ class RequireCompany
         $user = $request->user();
         $company = $user->companies()->find($user->current_company_id) ?? $user->companies()->first();
         if ($company === null) {
-            return redirect()->route('companies.create');
+            return redirect()->guest(route('companies.create'));
         }
         if ($request->isMethodSafe() && ($owner = $company->users()->wherePivot('role', 'owner')->first()) !== null) {
             $this->entitlements->refresh($owner);
