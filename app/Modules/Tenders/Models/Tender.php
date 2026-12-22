@@ -56,6 +56,26 @@ class Tender extends Model
         return $this->belongsTo(ProcuringEntity::class);
     }
 
+    /** e-GP has longer names too, such as "Goods (Framework Agreement)" and "Physical Services". People see three groups. */
+    public function group(): string
+    {
+        return match (true) {
+            $this->nature === 'Works' => 'Works',
+            str_starts_with($this->nature, 'Goods') => 'Goods',
+            default => 'Services',
+        };
+    }
+
+    #[Scope]
+    protected function inGroup(Builder $query, string $group): void
+    {
+        match ($group) {
+            'Services' => $query->where('nature', '!=', 'Works')->whereNotLike('nature', 'Goods%'),
+            'Goods' => $query->whereLike('nature', 'Goods%'),
+            default => $query->where('nature', $group),
+        };
+    }
+
     #[Scope]
     protected function open(Builder $query): void
     {
