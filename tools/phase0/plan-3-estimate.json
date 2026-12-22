@@ -1,0 +1,52 @@
+[
+  {
+    "name": "08-app-package",
+    "url": "https://www.eprocure.gov.bd/SearchServlet",
+    "xhr": true,
+    "referer": "https://www.eprocure.gov.bd/resources/common/AdvAPPSearch.jsp",
+    "post": {
+      "action": "Search",
+      "departmentId": "",
+      "office": "0",
+      "project": "",
+      "financialYear": "2026-2027",
+      "budgetType": "",
+      "procNature": "",
+      "procType": "",
+      "appId": "229516",
+      "appCode": "",
+      "pkgNo": "Z4_WD-16-SP-Ward-35_2026-27",
+      "operation": "",
+      "value": "0",
+      "value2": "0",
+      "pageNo": "1",
+      "size": "10",
+      "cpvCat": ""
+    }
+  },
+  {
+    "name": "09-app-plan",
+    "url": "https://www.eprocure.gov.bd/SearchServlet",
+    "xhr": true,
+    "referer": "https://www.eprocure.gov.bd/resources/common/AdvAPPSearch.jsp",
+    "post": {
+      "action": "Search",
+      "departmentId": "",
+      "office": "0",
+      "project": "",
+      "financialYear": "2026-2027",
+      "budgetType": "",
+      "procNature": "",
+      "procType": "",
+      "appId": "229516",
+      "appCode": "",
+      "pkgNo": "",
+      "operation": "",
+      "value": "0",
+      "value2": "0",
+      "pageNo": "1",
+      "size": "10",
+      "cpvCat": ""
+    }
+  }
+]

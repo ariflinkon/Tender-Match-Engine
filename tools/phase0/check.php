@@ -9,8 +9,9 @@
  * to <output-dir>/log.jsonl. The cap counts every line already in that log, so
  * repeated runs share one budget. Follows section 4 of the build prompt: honest
  * User-Agent, one connection, a delay between requests, and a hard stop on 401,
- * 403, 429, a CAPTCHA marker or a login redirect. The stop is a STOPPED file
- * that a person must delete.
+ * 403, 429, a CAPTCHA marker or a login redirect. The stop is a STOPPED-<host>
+ * file that only a person may clear. Each site stops on its own (approved by the
+ * owner on 22 Dec 2026).
  */
 
 if (PHP_SAPI !== 'cli' || $argc < 4) {
@@ -35,9 +36,6 @@ $lock = fopen("$outDir/lock", 'c');
 if (!flock($lock, LOCK_EX | LOCK_NB)) {
     exit("Another run is active.\n");
 }
-if (file_exists("$outDir/STOPPED")) {
-    exit('Stopped earlier: ' . file_get_contents("$outDir/STOPPED") . "\n");
-}
 
 $logFile = "$outDir/log.jsonl";
 $used = is_file($logFile) ? count(file($logFile)) : 0;
@@ -51,6 +49,9 @@ foreach ($plan as $request) {
     $path = parse_url($request['url'], PHP_URL_PATH);
     if (!in_array($host, ALLOWED_HOSTS, true) || in_array($path, FORBIDDEN_PATHS, true)) {
         exit("Refused by allow-list: {$request['url']}\n");
+    }
+    if (file_exists("$outDir/STOPPED-$host")) {
+        exit("$host stopped earlier: " . file_get_contents("$outDir/STOPPED-$host") . "\n");
     }
 
     // Before every request, including the first, so separate runs are spaced too.
@@ -109,7 +110,7 @@ foreach ($plan as $request) {
     ], JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND);
 
     if ($stop !== null) {
-        file_put_contents("$outDir/STOPPED", "{$request['name']}: $stop");
+        file_put_contents("$outDir/STOPPED-$host", "{$request['name']}: $stop");
         exit("STOPPED at {$request['name']}: $stop\n");
     }
     // Two failures in a row end the run. A person decides when to try again.
