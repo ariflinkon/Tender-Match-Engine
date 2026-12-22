@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Admin\AuditLogger;
 use App\Modules\Admin\Backup;
 use App\Modules\Alerts\DailyBrief;
 use App\Modules\Alerts\DeliverAlerts;
@@ -145,3 +146,19 @@ Artisan::command('admin:candidates', function (): void {
         $user->id, $user->name, preg_replace('/^(.{3}).*(.{3}@)/', '$1...$2', $user->email), $user->created_at->toDateTimeString(), $user->admin_role ?? '-',
     ]));
 })->purpose('The newest accounts with part of the email hidden, to tell whose is whose before admin:grant');
+
+Artisan::command('user:fix-domain {id} {email}', function (AuditLogger $audit, int $id, string $email): int {
+    $email = strtolower($email);
+    $user = User::query()->find($id);
+    // Only the part after the @ may differ, so this can never hand an account to someone else.
+    if ($user === null || filter_var($email, FILTER_VALIDATE_EMAIL) === false || strstr($user->email, '@', true) !== strstr($email, '@', true) || User::query()->where('email', $email)->exists()) {
+        $this->error('No such user, the names before the @ differ, or the address is taken. Nothing changed.');
+
+        return 1;
+    }
+    $user->forceFill(['email' => $email])->save();
+    $audit->record('user.email_domain_fixed', [], $user->id);
+    $this->info('Corrected.');
+
+    return 0;
+})->purpose('Correct a mistyped email domain, after the owner of the account confirms it');

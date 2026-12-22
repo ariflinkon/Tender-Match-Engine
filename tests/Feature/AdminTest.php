@@ -139,3 +139,11 @@ it('restores an encrypted backup, and refuses a damaged one', function () {
     Storage::disk('local')->put($file, substr(Storage::disk('local')->get($file), 0, -40));
     expect(fn () => app(Backup::class)->restore($file))->toThrow(RuntimeException::class);
 });
+
+it('corrects only the domain of a mistyped email', function () {
+    $user = User::factory()->create(['email' => 'someone@gmaio.com']);
+    $this->artisan('user:fix-domain', ['id' => $user->id, 'email' => 'other@gmail.com'])->assertFailed();
+    expect($user->fresh()->email)->toBe('someone@gmaio.com');
+    $this->artisan('user:fix-domain', ['id' => $user->id, 'email' => 'Someone@gmail.com'])->assertSuccessful();
+    expect($user->fresh()->email)->toBe('someone@gmail.com');
+});
