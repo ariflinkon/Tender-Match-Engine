@@ -48,7 +48,7 @@ class RulesController extends Controller
         if (count($data['weights']) !== count(Relevance::WEIGHTS) || array_sum($data['weights']) !== 100) {
             throw ValidationException::withMessages(['weights' => __('app.weights_total')]);
         }
-        $this->rules->publish(array_map(intval(...), $data['weights']), $data['note'], $request->user('admin')->id);
+        $this->rules->publish(array_map(intval(...), $data['weights']), $data['note'], $request->user('admin')?->id);
 
         return back()->with('success', __('app.saved'));
     }
@@ -105,7 +105,7 @@ class RulesController extends Controller
     {
         $definition = $this->definition($request);
         $version = (int) $template->versions()->max('version') + 1;
-        $template->versions()->create(['version' => $version, 'definition' => $definition, 'created_by' => $request->user('admin')->id]);
+        $template->versions()->create(['version' => $version, 'definition' => $definition, 'created_by' => $request->user('admin')?->id]);
         $template->update(['active_version' => $version]);
         $this->rules->forget();
 
@@ -147,7 +147,7 @@ class RulesController extends Controller
 
     private function phrasesChanged(Request $request, string $note): RedirectResponse
     {
-        $this->rules->publish($this->rules->active()->weights, mb_substr($note, 0, 250), $request->user('admin')->id);
+        $this->rules->publish($this->rules->active()->weights, mb_substr($note, 0, 250), $request->user('admin')?->id);
         ReclassifyTenders::dispatch();
 
         return back()->with('success', __('app.saved'));
