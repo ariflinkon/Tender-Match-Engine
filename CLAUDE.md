@@ -2,14 +2,12 @@
 
 Paid SaaS by GeckoX Technology. It tells construction contractors in Bangladesh which government Works tenders fit their company, where they fall short and when each tender closes. The owner (ajl) is a solo developer who reviews, deploys and sells it, and writes in Bangla.
 
-**Current phase: 0 (feasibility), in progress. No product code yet.** See `docs/PHASE0_REPORT.md`.
+**Current state: all phases built and live at https://geckox.net/tender since 22 December 2026.** Collecting waits for the owner to press Start. EPS and licensing wait for their documents. See `docs/PHASES_REPORT.md`.
 
 The full specification is the owner's Master Build Prompt, version 1.0. It is not in this repository (see `docs/MISSING_INPUTS.md`). Section numbers below refer to it.
 
 ## Working rules
 
-- One phase at a time. Finish, test, report, then stop until the owner says to start the next.
-- Do not start Phase 2 unless the Phase 0 verdict is GO, or the owner accepts GO WITH BACKUP.
 - Never invent an external contract: EPS, the licence API, e-GP page structure and STD clause numbers come from a document, a saved page or a file here. If one is missing, build an interface with a fake and list it in `docs/MISSING_INPUTS.md`.
 - Look up current documentation before using Laravel, Inertia, React, Tailwind, PDF.js or Tesseract.js. Pin versions in lock files.
 - Ask only when the answer changes the build. Otherwise take the safer option and record it in `docs/DECISIONS.md`.
@@ -46,11 +44,13 @@ Technology:
 14. Store tender facts, a short excerpt and a link to the official notice. Do not republish full notices.
 15. Do not store names or phone numbers of government officials. Store the office only.
 
-## Planned stack (section 5)
+## Stack (section 5)
 
-- Laravel 13, PHP 8.4 (8.3 only if a dependency needs it), MariaDB 12.3 on the server
-- React, TypeScript, Inertia, Tailwind CSS, from the official Laravel React starter kit
-- Assets built locally or in CI and uploaded. No Node process on the server
+- Laravel 13, PHP 8.4 in cron and 8.3 for web requests, so use nothing newer than 8.3. MariaDB on the server, SQLite in tests
+- React, TypeScript, Inertia, Tailwind CSS, with our own components in `resources/js/components`
+- Build locally with `npm run build` and commit `public/build`. No Node process on the server
+- Every link goes through `to()` and every public file through `asset()`, because the app lives under `/tender`
+- Every text is in `resources/js/lang/{bn,en}.ts` and `lang/{bn,en}`
 - Database drivers for queue, cache and session
 - Pest, Vitest, Playwright
 - PDF.js and Tesseract.js in the customer's browser, self-hosted
@@ -67,9 +67,13 @@ Technology:
 ## Commands
 
 ```
-php tools/phase0/captcha-test.php                      # CAPTCHA detector tests
-php tools/phase0/check.php <plan.json> <out-dir> <cap>  # access check, run on the server only
-php tools/phase0/env.php                               # server facts
+php artisan test                        # PHP tests
+npm test && npm run types:check         # unit tests and types
+npx playwright test --trace off         # browser tests, phone and desktop
+vendor/bin/pint && npm run check:fix    # code style
+php artisan app:status                  # how the live app is doing
+php artisan notices:read <id>.html ...  # check the parser on saved notices
+sh deploy/install.sh && sh deploy/check.sh   # on the server only
 ```
 
 Automated tests must never call e-GP, BPPA, EPS live or the licence server.
@@ -77,6 +81,9 @@ Automated tests must never call e-GP, BPPA, EPS live or the licence server.
 ## Documents
 
 - `docs/PHASE0_REPORT.md`: feasibility result
+- `docs/PHASES_REPORT.md`: what phases 1 to 10 built, with test output
+- `docs/OPERATIONS.md`: the live server, admin access, updates and backups
+- `docs/LAUNCH_CHECKLIST.md`: what must be true before selling
 - `docs/DECISIONS.md`: choices made and why
 - `docs/MISSING_INPUTS.md`: what the owner still has to supply
 - `docs/std/clause-maps.md`: clause numbers and guidance values per tender document type

@@ -61,3 +61,17 @@ The financial offer is opened only after the technical report is approved (ITT 5
 - **Section 8.6:** the JV simulator must also be blocked for e-PW2A tenders with an estimate below BDT 3 crore, unless the tender's own document allows a JV.
 - **Section 8.2, liquid assets:** e-PW3A prints T ÷ N, which supports the build prompt's choice of T ÷ N over the N ÷ T printed in e-PW3.
 - Clause letters shift between documents: 14.1(b) is turnover in e-PW3 and e-PW3A, but liquid assets in e-PW2A. A parser must detect the document type before reading any clause.
+
+## e-PW2B: limited tendering
+
+| Clause | Requirement |
+|---|---|
+| ITT 5.1 | Enlistment with the procuring entity |
+| ITT 12.1 | Liquid assets, T usually 2 to 3 months |
+| ITT 13.1 | Key personnel |
+| ITT 14.1 | Equipment |
+| ITT 15 | Joint ventures are not permitted |
+| ITT 26.1 | Tender validity |
+| ITT 28.1 | Tender security |
+
+It has no tender capacity clause. The same caution applies: compare with the published PDF before trusting a template.
