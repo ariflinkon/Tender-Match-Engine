@@ -29,17 +29,17 @@ final class TenderWriter
     {
         $tender = Tender::query()->firstOrNew(['source' => $source, 'external_id' => $row['external_id']]);
         if ($tender->detail_fetched_at === null) {
-            $tender->fill(array_intersect_key($row, array_flip(['reference', 'status', 'nature', 'title', 'office', 'procurement_type', 'method', 'published_at', 'closes_at'])));
+            $tender->fill(array_intersect_key($row, array_flip(['reference', 'status', 'nature', 'title', 'office', 'procurement_type', 'method', 'published_at', 'closes_at', 'amendment_no'])));
             $tender->save();
         }
 
         return $tender;
     }
 
-    /** True when the list shows a closing time or status that the saved notice does not have. */
+    /** True when the list shows a closing time, status or amendment that the saved notice does not have. */
     public function looksStale(Tender $tender, array $row): bool
     {
-        return $tender->detail_fetched_at === null || $tender->status !== $row['status'] || ! $tender->closes_at->equalTo($row['closes_at']);
+        return $tender->detail_fetched_at === null || $tender->status !== $row['status'] || $row['amendment_no'] > $tender->amendment_no || ! $tender->closes_at->equalTo($row['closes_at']);
     }
 
     /** @param array<string, mixed> $notice */

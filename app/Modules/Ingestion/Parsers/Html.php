@@ -94,6 +94,21 @@ final class Html
         return self::time($text) ?? throw new ParseFailed("Unreadable date in $field");
     }
 
+    /**
+     * The portal writes "Amendment/Corrigendum issued : 1" where the status of an amended tender goes. That tender
+     * still takes bids until it closes, so it is live with an amendment.
+     *
+     * @return array{status: string, amendment_no: int}
+     */
+    public static function status(string $text): array
+    {
+        if (preg_match('~^Amendment\s*/\s*Corrigendum issued\s*:?\s*(\d*)~i', $text, $part)) {
+            return ['status' => 'Live', 'amendment_no' => max(1, (int) $part[1])];
+        }
+
+        return ['status' => mb_substr($text, 0, 30), 'amendment_no' => 0];
+    }
+
     public static function method(string $label): ?string
     {
         if (preg_match('/\(([A-Z0-9 ]{2,12})\)\s*$/', $label, $part)) {

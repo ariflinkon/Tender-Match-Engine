@@ -18,6 +18,7 @@ use App\Modules\Tenders\Models\Tender;
 use App\Modules\Tenders\TenderAmended;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -117,6 +118,44 @@ it('A16 records one version and one event for one change', function () {
     expect($tender->versions)->toHaveCount(1)
         ->and($tender->versions[0]->changes)->toBe([['field' => 'closes_at', 'old' => '2026-12-21T17:00:00Z', 'new' => '2026-12-28T17:00:00Z']]);
     Event::assertDispatchedTimes(TenderAmended::class, 1);
+});
+
+it('keeps an amended tender open and reads its notice again', function () {
+    portal();
+    resumeCollector();
+    runCollector();
+    $words = 'Amendment/Corrigendum issued : 1';
+    Http::swap(new Factory);
+    portal([
+        'list' => str_replace('<label>Live</label>', "<span><blink>$words</blink></span>", savedPage('list.html')),
+        'notice' => preg_replace('/(Status\s*:\s*<\/td>\s*<td[^>]*>)\s*Live/', "$1$words", savedPage('notice.html'), count: $replaced),
+    ]);
+    $run = runCollector();
+    expect($replaced)->toBe(1)->and($run->status)->toBe('done')->and($run->failed)->toBe(0)
+        ->and(Tender::query()->open()->orderBy('external_id')->pluck('amendment_no', 'external_id')->all())->toBe(['900001' => 1, '900002' => 1]);
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'ViewTender.jsp'));
+});
+
+it('cuts a status it does not know to the size of its column', fn () => expect(Html::status(str_repeat('Long ', 20))['status'])->toHaveLength(30)
+    ->and(Html::status('Cancelled'))->toBe(['status' => 'Cancelled', 'amendment_no' => 0]));
+
+it('passes over a tender the database refuses', function () {
+    portal();
+    resumeCollector();
+    Tender::saving(fn (Tender $tender) => $tender->external_id === '900001' ? throw new QueryException('sqlite', 'insert', [], new PDOException('Data too long')) : null);
+    $run = runCollector();
+    expect($run->status)->toBe('done')->and($run->failed)->toBe(1)->and(Tender::query()->pluck('external_id')->all())->toBe(['900002']);
+    Http::assertSentCount(1);
+});
+
+it('ends a run on an unexpected error and does not ask for the same page again', function () {
+    portal();
+    resumeCollector();
+    Tender::saving(fn () => throw new RuntimeException('unexpected'));
+    $run = runCollector();
+    app(Collector::class)->work();
+    expect($run->status)->toBe('ended')->and($run->note)->toContain('RuntimeException');
+    Http::assertSentCount(1);
 });
 
 it('stops on a refusal and stays stopped', function (int $status) {
