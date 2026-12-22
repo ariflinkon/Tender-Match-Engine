@@ -16,6 +16,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\SignInController;
 use App\Http\Controllers\SiteFeedController;
+use App\Http\Controllers\SiteSetupController;
 use App\Http\Controllers\SupportConsentController;
 use App\Http\Controllers\TenderController;
 use App\Http\Controllers\VaultController;
@@ -35,7 +36,9 @@ Route::post('logout', [SignInController::class, 'signOut'])->name('logout');
 foreach (['register' => 'tenders#pricing', 'demo' => 'tenders', 'page/help' => 'tenders', 'page/disclaimer' => 'tenders', 'page/privacy' => 'privacy-policy', 'page/terms' => 'terms', 'page/refund' => 'refund-policy'] as $old => $new) {
     Route::redirect($old, MainSite::url($new));
 }
-// geckox.net reads these for its free preview. Each call is signed.
+// geckox.net calls these for the first setup and its free preview. Each call is signed.
+Route::post('site/setup', [SiteSetupController::class, 'show'])->middleware('throttle:600,1,site.setup')->name('site.setup');
+Route::post('site/setup/save', [SiteSetupController::class, 'store'])->middleware('throttle:600,1,site.setup.save')->name('site.setup.save');
 Route::post('site/tenders', [SiteFeedController::class, 'index'])->middleware('throttle:600,1,site.tenders')->name('site.tenders');
 Route::post('site/tenders/{tender}', [SiteFeedController::class, 'show'])->whereNumber('tender')->middleware('throttle:600,1,site.tenders.show')->name('site.tenders.show');
 Route::get('calendar/{user}/{key}.ics', [CalendarController::class, 'feed'])->whereNumber('user')->middleware('throttle:60,1,calendar.feed')->name('calendar.feed');

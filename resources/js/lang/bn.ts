@@ -300,7 +300,6 @@ export default {
     'company.new': 'নতুন কোম্পানি',
     'company.none': 'সব বাদ দিন',
     'company.see': 'আমার টেন্ডার দেখান',
-    'company.start': 'তিনটি তথ্য দিন, আজকের টেন্ডার দেখুন',
     'company.start_note': 'এক মিনিটের কাজ। বাকি তথ্য পরে দিলেও চলবে।',
     'company.where': 'কোন কোন জেলায় কাজ করতে চান?',
     'company.works': 'কী ধরনের কাজ করেন?',

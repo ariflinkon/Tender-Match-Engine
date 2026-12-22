@@ -19,21 +19,68 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
-beforeEach(fn () => $this->seed(ReferenceSeeder::class));
+beforeEach(function () {
+    $this->seed(ReferenceSeeder::class);
+    config(['tender.site.secret' => 'shared-secret']);
+});
 
-it('starts with three answers and shows matches at once', function () {
+/** What geckox.net sends about a customer who is setting up. @return array<string, mixed> */
+function setupCall(?array $access = [], array $answers = []): array
+{
+    $answer = siteAnswer(['email_verified' => true], $access);
+
+    return ['user' => $answer['user'], 'access' => $answer['access'], 'locale' => 'en'] + ($answers === [] ? [] : ['answers' => $answers]);
+}
+
+it('is set up on geckox.net with three answers and shows matches at once', function () {
     openTender();
-    $user = User::factory()->create(['geckox_id' => 5, 'access' => null]);
-    $this->actingAs($user)->get('/dashboard')->assertRedirect(route('companies.create'));
-    $this->get('/companies/new')->assertRedirect('https://geckox.net/tools/geckox-tender/plans');
-    $user->forceFill(['access' => ['license' => 'LIC-1', 'plan' => 'pro', 'trial' => true, 'starts_at' => time(), 'ends_at' => time() + 7 * 86400, 'active' => true]])->save();
-    $this->get('/companies/new')->assertInertia(fn ($page) => $page->component('companies/create')->where('first', true)->has('workTypes')->has('districts'));
-    $this->post('/companies', ['name' => 'মেসার্স নমুনা'])->assertSessionHasErrors(['work_types', 'districts']);
-    $this->post('/companies', ['name' => 'মেসার্স নমুনা', 'work_types' => ['roads'], 'districts' => ['dhaka']])->assertRedirect(route('dashboard'));
+    $trial = ['trial' => true, 'ends_at' => time() + 7 * 86400];
+    fromSite('/site/setup', setupCall($trial))->assertOk()->assertJsonPath('ready', false)->assertJsonPath('fields.0.name', 'work_types')->assertJsonPath('fields.1.label', 'Which districts do you want to work in?')->assertJsonCount(64, 'fields.1.options');
+    $user = User::query()->where('geckox_id', 12)->sole();
+    $this->actingAs($user)->get('/pipeline')->assertRedirect(route('companies.create'));
+    $this->get('/companies/new')->assertRedirect('https://geckox.net/tools/geckox-tender/start');
+    $this->post('/companies', ['name' => 'x', 'work_types' => ['roads'], 'districts' => ['dhaka']])->assertRedirect(route('companies.create'));
+
+    $answers = ['company' => 'মেসার্স নমুনা', 'work_types' => ['roads'], 'districts' => ['dhaka']];
+    fromSite('/site/setup/save', setupCall($trial, ['districts' => ['nowhere']] + $answers))->assertUnprocessable();
+    fromSite('/site/setup/save', setupCall($trial, ['company' => 'x']))->assertUnprocessable()->assertJsonPath('errors', fn (array $errors): bool => array_keys($errors) === ['answers.work_types', 'answers.districts']);
+    fromSite('/site/setup/save', setupCall($trial, $answers))->assertOk()->assertExactJson(['ok' => true]);
+    fromSite('/site/setup/save', setupCall($trial, $answers))->assertOk();
+    expect(Company::query()->sole()->name)->toBe('মেসার্স নমুনা');
     $subscription = Subscription::query()->sole();
     expect($subscription->is_trial)->toBeTrue()->and((int) round(now()->diffInDays($subscription->ends_at)))->toBe(7)->and(DB::table('match_results')->count())->toBe(1);
+    fromSite('/site/setup', setupCall($trial))->assertExactJson(['ready' => true]);
+    // Back to the page that was asked for before the setup.
+    $this->get('/login?as=12')->assertRedirect(route('pipeline.index'));
     $this->get('/dashboard')->assertOk();
+    $this->get('/companies/new')->assertInertia(fn ($page) => $page->component('companies/create')->has('workTypes')->has('districts'));
     $this->post('/companies', ['name' => 'Second', 'work_types' => ['roads'], 'districts' => ['dhaka']])->assertSessionHasErrors('name');
+});
+
+it('sets nothing up for a stranger, without a plan or for a suspended person', function () {
+    $answers = ['company' => 'x', 'work_types' => ['roads'], 'districts' => ['dhaka']];
+    fromSite('/site/setup', setupCall(), 'wrong')->assertUnauthorized();
+    fromSite('/site/setup/save', setupCall([], $answers), 'wrong')->assertUnauthorized();
+    expect(User::query()->count())->toBe(0);
+    fromSite('/site/setup/save', setupCall(null, $answers))->assertForbidden();
+    User::query()->sole()->forceFill(['suspended_at' => now()])->save();
+    fromSite('/site/setup', setupCall())->assertExactJson(['ready' => true]);
+    fromSite('/site/setup/save', setupCall([], $answers))->assertForbidden();
+    expect(Company::query()->count())->toBe(0);
+});
+
+it('opens the company of the team for a member, who may still start one with a plan', function () {
+    fromSite('/site/setup', setupCall(null))->assertJsonPath('ready', false);
+    currentCompanyOf(companyOwner())->users()->attach(User::query()->where('geckox_id', 12)->sole(), ['role' => 'member']);
+    fromSite('/site/setup', setupCall(null))->assertExactJson(['ready' => true]);
+    fromSite('/site/setup', setupCall())->assertJsonPath('ready', false)->assertJsonPath('member', true);
+});
+
+it('signs in again when geckox.net names somebody else', function () {
+    $user = companyOwner();
+    $this->actingAs($user)->get("/login?as={$user->geckox_id}")->assertRedirect(route('dashboard'));
+    $this->get('/login?as=9999999')->assertRedirectContains('https://geckox.net/tools/geckox-tender/open?state=');
+    $this->assertGuest();
 });
 
 it('invites a teammate, who joins with that role', function () {

@@ -36,4 +36,6 @@ return [
     'calendar_changed' => 'A new address is ready. The old one no longer works.',
     'planned' => 'What is left to do is now in your task list.',
     'company_created' => 'All set. These tenders fit your work.',
+    // The first setup, shown by geckox.net.
+    'setup' => ['company' => 'Company name', 'works' => 'What kind of work do you do?', 'districts' => 'Which districts do you want to work in?', 'work_type' => 'kind of work', 'district' => 'district'],
 ];

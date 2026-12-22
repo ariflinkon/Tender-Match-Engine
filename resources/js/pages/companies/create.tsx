@@ -8,13 +8,12 @@ import { to } from '@/lib/path';
 import type { Named } from '@/types';
 
 interface Props {
-    first: boolean;
     workTypes: Named[];
     districts: Named[];
 }
 
-/** Three answers, then the first matches. Everything else can wait for the profile page. */
-export default function CreateCompany({ first, workTypes, districts }: Props) {
+/** One more company for a plan that covers several. The first one is set up on geckox.net. */
+export default function CreateCompany({ workTypes, districts }: Props) {
     const { t, named, num } = useText();
     const [find, setFind] = useState('');
     const form = useForm<{ name: string; work_types: string[]; districts: string[] }>({ name: '', work_types: [], districts: [] });
@@ -62,8 +61,8 @@ export default function CreateCompany({ first, workTypes, districts }: Props) {
 
     return (
         <>
-            <Head title={t(first ? 'company.start' : 'company.new')} />
-            <Title note={t('company.start_note')}>{t(first ? 'company.start' : 'company.new')}</Title>
+            <Head title={t('company.new')} />
+            <Title note={t('company.start_note')}>{t('company.new')}</Title>
             <form onSubmit={send} className="grid gap-8" noValidate>
                 <fieldset>
                     {step(1, t('company.name'))}

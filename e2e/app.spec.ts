@@ -79,17 +79,13 @@ test('a contractor starts with three answers, fills the profile, finds a tender 
     const problems = watch(page);
 
     await comeIn(page, `new-${info.project.name}`);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('তিনটি তথ্য দিন');
-    await fits(page);
-    await accessible(page);
-    await page.getByLabel('ট্রেড লাইসেন্সে যেমন আছে').fill('উদাহরণ কনস্ট্রাকশন');
-    await page.getByText('রাস্তা ও পেভমেন্ট').click();
-    await page.getByText('সেতু ও কালভার্ট').click();
-    await page.getByLabel('জেলা খুঁজুন').fill('ঢাকা');
-    await page.getByText('ঢাকা', { exact: true }).click();
-    await expect(page.getByText('১টি জেলা বাছাই করা')).toBeVisible();
-    await shot(page, info, 'start');
-    await page.getByRole('button', { name: 'আমার টেন্ডার দেখান' }).click();
+    // geckox.net asks the first questions.
+    await page.waitForURL('**/tools/geckox-tender/start');
+    await page.getByLabel('কোম্পানির নাম').fill('উদাহরণ কনস্ট্রাকশন');
+    await page.getByLabel('রাস্তা ও পেভমেন্ট').check();
+    await page.getByLabel('সেতু ও কালভার্ট').check();
+    await page.getByLabel('ঢাকা', { exact: true }).check();
+    await page.getByRole('button', { name: 'সেভ করে শুরু করুন' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('খোলা টেন্ডার মেলে');
     await fits(page);
 
