@@ -205,3 +205,18 @@ it('deletes an account and what the company entered', function () {
 });
 
 it('seeds every template with fields', fn () => expect(StdTemplate::query()->with('versions')->get()->every(fn ($template) => $template->versions[0]->definition['fields'] !== []))->toBeTrue());
+
+it('opens a project in Site Log from a won tender, with what the notice says and no price', function () {
+    config(['tender.sitelog_url' => 'https://geckox.net/sitelog']);
+    $this->actingAs($user = companyOwner());
+    $tender = openTender(['title' => 'Construction of a school & boundary wall', 'office' => 'LGED, Bogura']);
+    $item = app(CurrentCompany::class)->run(currentCompanyOf($user), fn () => TrackedTender::query()->create(['tender_id' => $tender->id]));
+    $this->get("/pipeline/{$item->id}")->assertInertia(fn ($page) => $page->where('project_url', null));
+    $this->patch("/pipeline/{$item->id}", ['stage' => 'result', 'outcome' => 'won'])->assertSessionHasNoErrors();
+    $this->get("/pipeline/{$item->id}")->assertInertia(fn ($page) => $page->where('project_url', function (string $url) use ($tender): bool {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        return str_starts_with($url, 'https://geckox.net/sitelog/projects?new=1&') && ! isset($query['amount'])
+            && [$query['name_bn'], $query['client'], $query['tender']] === [$tender->title, 'LGED, Bogura', $tender->external_id];
+    }));
+});

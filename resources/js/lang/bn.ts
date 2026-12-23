@@ -554,6 +554,7 @@ export default {
     'pipeline.deposit_why': 'ব্যাংকের জমা দিনশেষে হালনাগাদ হয়, তাই এক দিন আগে ধরা আছে।',
     'pipeline.due': 'কবের মধ্যে',
     'pipeline.export': 'Excel-এ নামান',
+    'pipeline.make_project': 'Site Log-এ প্রজেক্ট খুলুন',
     'pipeline.new_note': 'নতুন নোট',
     'pipeline.none': 'এখনো কোনো টেন্ডার নজরে রাখেননি',
     'pipeline.none_note': 'তালিকা থেকে "নজরে রাখুন" চাপলে এখানে আসবে। বদল হলে ও শেষ সময় কাছে এলে জানাব।',
@@ -567,6 +568,9 @@ export default {
     'pipeline.stage': 'ধাপ',
     'pipeline.task': 'কী করতে হবে',
     'pipeline.tasks': 'কাজের তালিকা',
+    'pipeline.won': 'কাজটি পেয়েছেন',
+    'pipeline.won_text':
+        'GeckoX Site Log-এ এই কাজের প্রজেক্ট খুলুন। নাম, ক্রয়কারী অফিস ও জায়গা আগে থেকে লেখা থাকবে, আপনি দেখে সেভ করবেন। এটি Site Log-এর Business প্যাকেজে আছে।',
     'plan.choose': 'প্যাকেজ বাছুন',
     'plan.ended': '{date} তারিখে শেষ হয়েছে',
     'plan.holds': 'এই প্যাকেজে যা আছে',

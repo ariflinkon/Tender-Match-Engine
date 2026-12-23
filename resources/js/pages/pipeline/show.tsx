@@ -2,7 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
 import { Form } from '@/components/form';
 import { Estimate } from '@/components/tender';
-import { Section, Title } from '@/components/ui';
+import { ButtonAnchor, Section, Title } from '@/components/ui';
 import { useText } from '@/lib/i18n';
 import { to } from '@/lib/path';
 import type { TenderRow } from '@/types';
@@ -12,6 +12,7 @@ interface Props {
     team: boolean;
     members: { id: number; name: string }[];
     tender: TenderRow;
+    project_url: string | null;
     item: {
         id: number;
         stage: string;
@@ -25,7 +26,7 @@ interface Props {
     };
 }
 
-export default function PipelineItem({ stages, team, members, tender, item }: Props) {
+export default function PipelineItem({ stages, team, members, tender, project_url, item }: Props) {
     const { t, label, time, date, left } = useText();
     const options = (group: string, codes: string[]) => codes.map((value) => ({ value, label: label(group, value) }));
 
@@ -101,6 +102,16 @@ export default function PipelineItem({ stages, team, members, tender, item }: Pr
                     />
                 </div>
             </Section>
+            {project_url && (
+                <Section title={t('pipeline.won')}>
+                    <div className="sheet p-4 sm:p-6">
+                        <p className="mb-4 max-w-prose">{t('pipeline.won_text')}</p>
+                        <ButtonAnchor href={project_url} target="_blank" rel="noreferrer">
+                            {t('pipeline.make_project')}
+                        </ButtonAnchor>
+                    </div>
+                </Section>
+            )}
             <Section title={t('pipeline.tasks')}>
                 {item.checklist.length > 0 && (
                     <ul className="sheet mb-4 divide-y divide-line">

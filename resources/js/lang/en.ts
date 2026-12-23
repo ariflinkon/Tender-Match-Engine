@@ -561,6 +561,7 @@ export default {
     'pipeline.deposit_why': 'Banks update deposits at the end of the day, so this is set a day early.',
     'pipeline.due': 'Due',
     'pipeline.export': 'Download for Excel',
+    'pipeline.make_project': 'Open the project in Site Log',
     'pipeline.new_note': 'New note',
     'pipeline.none': 'You are not following any tender yet',
     'pipeline.none_note': 'Press "Follow" on a tender and it appears here. We will tell you about changes and closing times.',
@@ -574,6 +575,9 @@ export default {
     'pipeline.stage': 'Stage',
     'pipeline.task': 'What needs doing',
     'pipeline.tasks': 'Checklist',
+    'pipeline.won': 'You won this tender',
+    'pipeline.won_text':
+        'Open a project for this work in GeckoX Site Log. The name, the office and the place are filled in, and you check them before saving. This is part of the Business package of Site Log.',
     'plan.choose': 'Choose a package',
     'plan.ended': 'Ended on {date}',
     'plan.holds': 'What this package holds',
