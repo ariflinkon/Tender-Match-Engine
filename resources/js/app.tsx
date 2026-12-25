@@ -7,9 +7,11 @@ import PlainLayout from '@/layouts/plain';
 const BARE = ['analyses/report'];
 const PLAIN = /^companies\/|^(error|sign-in-problem|admin\/login)$/;
 
+const appTitle = document.querySelector<HTMLMetaElement>('meta[name="app-title"]')?.content ?? '';
+
 void createInertiaApp({
-    title: (title) => (title ? `${title} · Tender Match Engine` : 'Tender Match Engine'),
+    title: (title) => (title ? `${title} · ${appTitle}` : appTitle),
     layout: (name) => (BARE.includes(name) ? null : PLAIN.test(name) ? PlainLayout : name.startsWith('admin/') ? AdminLayout : AppLayout),
     strictMode: true,
-    progress: { color: '#3F8F6C' },
+    progress: { color: 'var(--gecko)' },
 });

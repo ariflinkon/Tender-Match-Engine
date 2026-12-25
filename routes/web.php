@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\RulesController;
 use App\Http\Controllers\Admin\TwoStepController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\AnalysisController;
+use App\Http\Controllers\BrandController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\DashboardController;
@@ -43,6 +44,19 @@ Route::post('site/setup', [SiteSetupController::class, 'show'])->middleware('thr
 Route::post('site/setup/save', [SiteSetupController::class, 'store'])->middleware('throttle:600,1,site.setup.save')->name('site.setup.save');
 Route::post('site/tenders', [SiteFeedController::class, 'index'])->middleware('throttle:600,1,site.tenders')->name('site.tenders');
 Route::post('site/tenders/{tender}', [SiteFeedController::class, 'show'])->whereNumber('tender')->middleware('throttle:600,1,site.tenders.show')->name('site.tenders.show');
+// The sign and the pictures of the software, for everybody and without a session (App\Support\Brand).
+Route::withoutMiddleware('web')->group(function (): void {
+    Route::get('brand/{file}', [BrandController::class, 'picture'])->where('file', '[a-f0-9]{40}\.(png|svg)')->name('brand.picture');
+    Route::get('brand-mark/{main}-{accent}.svg', [BrandController::class, 'mark'])->where(['main' => '[a-fA-F0-9]{6}', 'accent' => '[a-fA-F0-9]{6}'])->name('brand.mark');
+});
+// What an administrator of geckox.net chooses on the Branding page. Each call is signed.
+Route::withoutMiddleware(HandleInertiaRequests::class)->middleware('throttle:300,1,site.brand')->controller(BrandController::class)->prefix('site')->group(function (): void {
+    Route::post('face', 'face')->name('site.face');
+    Route::post('admin/branding', 'show')->name('site.branding');
+    Route::post('admin/branding/save', 'save')->name('site.branding.save');
+    Route::post('admin/branding/back', 'back')->name('site.branding.back');
+});
+
 // The same data screens inside the main admin of geckox.net (Cloud projects). Each call is signed.
 Route::post('site/admin/{action}', SiteAdminController::class)->where('action', '[a-z/-]+')->withoutMiddleware(HandleInertiaRequests::class)->middleware('throttle:300,1,site.admin')->name('site.admin');
 Route::get('calendar/{user}/{key}.ics', [CalendarController::class, 'feed'])->whereNumber('user')->middleware('throttle:60,1,calendar.feed')->name('calendar.feed');

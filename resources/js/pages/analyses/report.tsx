@@ -2,7 +2,7 @@ import { Head } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import { Disclaimer, Estimate, VerdictTag } from '@/components/tender';
 import { Button, Facts } from '@/components/ui';
-import { Brand } from '@/layouts/shared';
+import { Brand } from '@/components/brand';
 import { useText } from '@/lib/i18n';
 import { type ResultCheck, ResultLine } from '@/components/result';
 import type { TenderDetail, Verdict } from '@/types';
@@ -30,7 +30,7 @@ export default function Report({ company, tender, analysis }: Props) {
                 </Button>
             </div>
             <header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b-2 border-ink pb-4">
-                <Brand />
+                <Brand ground="light" />
                 <p className="text-sm">
                     {t('report.for', { company })}
                     <br />

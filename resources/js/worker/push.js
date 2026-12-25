@@ -5,7 +5,7 @@ self.addEventListener('push', (event) => {
             .then((response) => (response.ok ? response.json() : null))
             .catch(() => null)
             .then((alert) =>
-                self.registration.showNotification(alert?.title ?? 'Tender Match Engine', {
+                self.registration.showNotification(alert?.title ?? NAME, {
                     body: alert?.body ?? '',
                     icon: ICON,
                     data: { url: alert?.url ?? HOME },

@@ -1,7 +1,8 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
-import { Brand, Flash, LanguageButton, ThemeButton } from '@/layouts/shared';
+import { Brand } from '@/components/brand';
+import { Flash, LanguageButton, ThemeButton } from '@/layouts/shared';
 import { type Key, useText } from '@/lib/i18n';
 import { to } from '@/lib/path';
 import type { Shared } from '@/types';
@@ -28,7 +29,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
             <header className="deep">
                 <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
                     <span className="flex flex-wrap items-center gap-4">
-                        <Brand />
+                        <Brand ground="dark" />
                         <a
                             href={`${props.site}/panel`}
                             className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 px-3 font-medium hover:bg-white/10"

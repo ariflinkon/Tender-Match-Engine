@@ -4,6 +4,7 @@ namespace App\Modules\Pipeline;
 
 use App\Models\User;
 use App\Modules\Tenders\Models\Tender;
+use App\Support\Brand;
 use Carbon\CarbonInterface;
 
 /** Tender dates as an iCalendar file (RFC 5545), which Google, Apple and Outlook calendars read. */
@@ -20,7 +21,7 @@ final class Calendar
      */
     public static function file(iterable $items, string $name): string
     {
-        $lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GeckoX Technology//Tender Match Engine//BN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:'.self::text($name), 'X-WR-TIMEZONE:Asia/Dhaka', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H'];
+        $lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//'.self::text(Brand::name('en')).'//Tenders//BN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:'.self::text($name), 'X-WR-TIMEZONE:Asia/Dhaka', 'REFRESH-INTERVAL;VALUE=DURATION:PT6H', 'X-PUBLISHED-TTL:PT6H'];
         foreach ($items as [$tender, $deposit]) {
             foreach (['closes' => $tender->closes_at, 'deposit' => $deposit, 'meeting' => $tender->meeting_at] as $kind => $time) {
                 if ($time === null) {

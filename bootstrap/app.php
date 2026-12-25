@@ -34,7 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['company' => RequireCompany::class, 'role' => RequireCompanyRole::class, 'admin' => AdminAccess::class]);
         // The company must be known before route models load, because their queries depend on it.
         $middleware->prependToPriorityList(SubstituteBindings::class, RequireCompany::class);
-        $middleware->validateCsrfTokens(except: ['*telegram/webhook', '*site/setup', '*site/setup/save', '*site/tenders', '*site/tenders/*', '*site/admin/*']);
+        $middleware->validateCsrfTokens(except: ['*site/face', '*telegram/webhook', '*site/setup', '*site/setup/save', '*site/tenders', '*site/tenders/*', '*site/admin/*']);
         $middleware->redirectGuestsTo(fn (Request $request): string => $request->routeIs('admin.*') ? route('admin.sign-in') : route('login'));
         $middleware->redirectUsersTo(fn (): string => route('dashboard'));
     })
