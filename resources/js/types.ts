@@ -13,6 +13,8 @@ export interface Access {
 }
 
 export interface Shared extends InertiaPageProps {
+    /** The look an administrator chose. A picture that is null is drawn. */
+    brand: { name: string; light: string | null; dark: string | null; icon: string | null };
     locale: 'bn' | 'en';
     digits: Digits;
     /** The main site, geckox.net. */

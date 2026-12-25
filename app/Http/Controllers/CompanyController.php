@@ -9,6 +9,7 @@ use App\Modules\Companies\Models\Company;
 use App\Modules\Companies\Models\Invitation;
 use App\Modules\Companies\NewCompany;
 use App\Modules\Site\MainSite;
+use App\Support\Brand;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -87,7 +88,7 @@ class CompanyController extends Controller
         $token = Str::random(48);
         Invitation::query()->updateOrCreate(['email' => $email], ['role' => $data['role'], 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(7)]);
         $link = route('invitations.show', $token);
-        rescue(fn () => Mail::raw(__('app.invite_body', ['company' => $company->name, 'link' => $link]), fn (Message $message) => $message->to($email)->subject(__('app.invite_subject', ['company' => $company->name]))));
+        rescue(fn () => Mail::raw(__('app.invite_body', ['company' => $company->name, 'link' => $link]), fn (Message $message) => $message->to($email)->subject(__('app.invite_subject', ['company' => $company->name, 'name' => Brand::name()]))));
         $this->audit->record('team.invited', ['role' => $data['role']]);
 
         // Shown once, so the owner can also send it by phone.

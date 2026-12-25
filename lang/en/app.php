@@ -14,7 +14,7 @@ return [
     'company_limit' => 'Your plan does not allow another company.',
     'user_limit' => 'Your plan does not allow more members.',
     'already_member' => 'This person is already on the team.',
-    'invite_subject' => ':company invited you to Tender Match Engine',
+    'invite_subject' => ':company invited you to :name',
     'invite_body' => ':company invited you to join their team. Open this link within 7 days: :link',
     'invited' => 'Invitation created.',
     'analysis_limit' => 'You have used this month\'s analyses. More come next month, or choose a larger plan.',

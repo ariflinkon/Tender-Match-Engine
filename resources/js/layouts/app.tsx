@@ -17,7 +17,8 @@ import {
 } from 'lucide-react';
 import { type FormEvent, type PropsWithChildren, useState } from 'react';
 import { Dialog, Notice } from '@/components/ui';
-import { Brand, Flash, LanguageButton, ThemeButton } from '@/layouts/shared';
+import { Brand } from '@/components/brand';
+import { Flash, LanguageButton, ThemeButton } from '@/layouts/shared';
 import { type Key, useText } from '@/lib/i18n';
 import { to } from '@/lib/path';
 import type { Shared } from '@/types';
@@ -130,7 +131,7 @@ export default function AppLayout({ children }: PropsWithChildren) {
             </a>
             <aside className="no-print deep sticky top-0 hidden h-dvh flex-col gap-1 overflow-y-auto p-4 lg:flex">
                 <Link href={to('/dashboard')} className="mb-6 rounded-lg px-2 pt-2">
-                    <Brand />
+                    <Brand ground="dark" />
                 </Link>
                 {companies && <div className="mb-4 text-ink">{companies}</div>}
                 <nav className="grid gap-1" aria-label={t('nav.main')}>
@@ -144,7 +145,7 @@ export default function AppLayout({ children }: PropsWithChildren) {
             <div className="min-w-0 pb-24 lg:pb-0">
                 <header className="no-print deep flex items-center justify-between px-4 py-2.5 lg:hidden">
                     <Link href={to('/dashboard')} className="rounded-lg">
-                        <Brand />
+                        <Brand ground="dark" />
                     </Link>
                     <ThemeButton />
                 </header>

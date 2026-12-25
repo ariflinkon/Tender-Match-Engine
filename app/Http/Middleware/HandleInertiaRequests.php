@@ -8,6 +8,7 @@ use App\Modules\Billing\Access;
 use App\Modules\Companies\CurrentCompany;
 use App\Modules\Site\MainSite;
 use App\Modules\Tenders\Freshness;
+use App\Support\Brand;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -25,6 +26,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'locale' => fn () => app()->getLocale(),
             'digits' => $user?->digits ?? $request->session()->get('digits', 'bn'),
+            'brand' => Brand::shown(...),
             'site' => MainSite::url(),
             'supportEmail' => config('tender.support_email'),
             'flash' => fn () => ['success' => $request->session()->get('success'), 'error' => $request->session()->get('error'), 'invite_link' => $request->session()->get('invite_link')],

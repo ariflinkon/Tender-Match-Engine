@@ -57,8 +57,8 @@
 }
 
 @theme inline {
-    --font-sans: 'Outfit Variable', 'Noto Sans Bengali Variable', system-ui, sans-serif;
-    --font-display: 'Outfit Variable', 'Anek Bangla Variable', 'Noto Sans Bengali Variable', system-ui, sans-serif;
+    --font-sans: var(--letters, 'Outfit Variable', 'Noto Sans Bengali Variable'), system-ui, sans-serif;
+    --font-display: var(--letters-display, 'Outfit Variable', 'Anek Bangla Variable'), 'Noto Sans Bengali Variable', system-ui, sans-serif;
     --color-paper: var(--paper);
     --color-sheet: var(--sheet);
     --color-sunk: var(--sunk);
@@ -138,8 +138,8 @@
     /* The dark panels: the side menu and the greeting */
     .deep {
         background:
-            radial-gradient(60rem 30rem at 110% -20%, rgb(216 255 133 / 0.13), transparent 60%),
-            radial-gradient(40rem 24rem at -10% 120%, rgb(63 143 108 / 0.28), transparent 60%), var(--rail);
+            radial-gradient(60rem 30rem at 110% -20%, color-mix(in srgb, var(--lime) 13%, transparent), transparent 60%),
+            radial-gradient(40rem 24rem at -10% 120%, color-mix(in srgb, var(--gecko) 28%, transparent), transparent 60%), var(--rail);
         color: #edf3ea;
     }
 
