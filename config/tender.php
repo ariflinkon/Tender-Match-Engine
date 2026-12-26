@@ -5,8 +5,8 @@ return [
     // Page routes in the built assets carry it too, so a change needs a new build.
     'base_path' => trim((string) env('APP_BASE_PATH', ''), '/'),
 
-    // GeckoX Site Log makes a project of a won tender. It lives on the same domain, with the same website account.
-    'sitelog_url' => env('SITELOG_URL', rtrim((string) env('GECKOX_URL', 'https://geckox.net'), '/').'/sitelog'),
+    // Construction Management (called Site Log before) makes a project of a won tender. It lives on the same domain, with the same website account.
+    'sitelog_url' => env('SITELOG_URL', rtrim((string) env('GECKOX_URL', 'https://geckox.net'), '/').'/construction-management'),
 
     // geckox.net holds the account, the packages and the payments. The secret is TENDER_TOOL_SECRET there.
     'site' => ['url' => env('GECKOX_URL', 'https://geckox.net'), 'tool' => 'geckox-tender', 'secret' => env('GECKOX_TOOL_SECRET')],

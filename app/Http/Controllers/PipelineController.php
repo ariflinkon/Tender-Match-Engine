@@ -53,7 +53,7 @@ class PipelineController extends Controller
         ]);
     }
 
-    /** Opens the form of a new project in GeckoX Site Log with what the notice says. The contract price is not in the notice, so it is left empty. */
+    /** Opens the form of a new project in Construction Management (called Site Log before) with what the notice says. The contract price is not in the notice, so it is left empty. */
     private function projectUrl(Tender $tender): string
     {
         return config('tender.sitelog_url').'/projects?'.http_build_query(array_filter([
