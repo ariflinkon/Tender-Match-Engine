@@ -13,10 +13,13 @@ return [
     'job_seconds' => 35,
     'backoff_minutes' => [1, 5, 15, 60],
     'raw_page_days' => 30,
-    // Daytime checks of the newest pages, in Bangladesh time. The owner wants few of them, so that e-GP is not visited too often.
-    'light_times' => array_values(array_filter(array_map('trim', explode(',', (string) env('COLLECTOR_LIGHT_TIMES', '09:00,15:00,21:00'))))),
-    'light_pages' => 5,
-    'max_list_pages' => 150,
+    // Checks of the newest pages, in Bangladesh time: every hour, unless .env names the times. A check ends at the first page it knows.
+    'light_times' => array_values(array_filter(array_map('trim', explode(',', (string) env('COLLECTOR_LIGHT_TIMES', implode(',', array_map(fn (int $hour): string => sprintf('%02d:00', $hour), range(0, 23)))))))),
+    'light_pages' => 15,
+    'max_list_pages' => 400,
+    // The one-time reading of older pages goes back this far, and leaves this many of the day's requests to the other runs.
+    'backfill_days' => 60,
+    'backfill_leaves' => 1000,
     'allowed_hosts' => ['www.eprocure.gov.bd'],
     'forbidden_paths' => ['/LotPckDocs.jsp', '/LoginSrBean'],
 ];

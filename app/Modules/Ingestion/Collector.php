@@ -29,16 +29,19 @@ final class Collector
         private AdminNotifier $admins,
     ) {}
 
-    /** @param string $kind sweep, light, recheck or amendments */
+    /** @param string $kind sweep, light, recheck, amendments or backfill */
     public function start(string $kind): ?SourceRun
     {
-        if ($this->circuit->state(EgpPublicSource::NAME)->circuit !== 'running' || SourceRun::query()->where('status', 'running')->exists()) {
+        // The backfill takes days and works only while nothing else does, so it holds no other run back.
+        $sameLane = SourceRun::query()->where('status', 'running')->where('kind', $kind === 'backfill' ? '=' : '!=', 'backfill');
+        if ($this->circuit->state(EgpPublicSource::NAME)->circuit !== 'running' || $sameLane->exists()) {
             return null;
         }
         $cursor = match ($kind) {
             'sweep', 'light' => ['page' => 1, 'last_page' => config($kind === 'light' ? 'collector.light_pages' : 'collector.max_list_pages'), 'queue' => [],
                 // The daytime checks read a few pages only, so the night goes back past them to where the last whole pass began.
                 'since' => $kind === 'sweep' ? SourceRun::query()->where('kind', 'sweep')->where('status', 'done')->latest('id')->first()?->created_at?->toIso8601String() ?? '' : null],
+            'backfill' => $this->unfinishedBackfill()?->cursor ?? ['page' => 1, 'last_page' => PHP_INT_MAX, 'queue' => []],
             // Tracked tenders and those closing within a week, then nothing else.
             'recheck' => ['page' => null, 'queue' => Tender::query()->open()->where('source', EgpPublicSource::NAME)->where('nature', 'Works')->where('detail_fetched_at', '<', now()->subHours(12))
                 ->where(fn ($query) => $query->where('closes_at', '<', now()->addDays(7))->orWhereIn('id', DB::table('tracked_tenders')->select('tender_id')))->pluck('external_id')->all()],
@@ -48,14 +51,29 @@ final class Collector
         return SourceRun::query()->create(['source' => EgpPublicSource::NAME, 'kind' => $kind, 'cursor' => $cursor]);
     }
 
+    /** Reads the older pages of the list once, for tenders that opened before we began to collect. */
+    public function startBackfill(): ?SourceRun
+    {
+        return SourceRun::query()->where('kind', 'backfill')->where('status', 'done')->exists() ? null : $this->start('backfill');
+    }
+
+    /** A backfill that was stopped goes on where it was. */
+    private function unfinishedBackfill(): ?SourceRun
+    {
+        $last = SourceRun::query()->where('kind', 'backfill')->latest('id')->first();
+
+        return $last?->status === 'done' ? null : $last;
+    }
+
     /** One turn of at most the configured seconds. Safe to run twice: a finished item is skipped or gives the same result. */
     public function work(): void
     {
-        $run = SourceRun::query()->where('status', 'running')->oldest('id')->first();
-        if ($run === null) {
+        $run = SourceRun::query()->where('status', 'running')->orderByRaw("case when kind = 'backfill' then 1 else 0 end")->oldest('id')->first();
+        $isBackfill = $run?->kind === 'backfill';
+        if ($run === null || ($isBackfill && $this->portal->requestsLeft() <= config('collector.backfill_leaves'))) {
             return;
         }
-        if ($run->created_at->lt(now()->subHours(6))) {
+        if (! $isBackfill && $run->created_at->lt(now()->subHours(6))) {
             $this->finish($run, 'ended', 'Took more than 6 hours');
 
             return;
@@ -72,7 +90,7 @@ final class Collector
         } catch (CollectorStopped $stop) {
             $this->finish($run, 'stopped', $stop->getMessage());
         } catch (CollectorWaiting $wait) {
-            if ($wait->getCode() > count(config('collector.backoff_minutes')) || str_contains($wait->getMessage(), 'daily request cap')) {
+            if ($wait->getCode() > count(config('collector.backoff_minutes')) || ! $isBackfill && str_contains($wait->getMessage(), 'daily request cap')) {
                 $this->finish($run, 'ended', $wait->getMessage());
             }
         } catch (Throwable $error) {
@@ -120,7 +138,11 @@ final class Collector
         }
         $known = 0;
         $since = $cursor['since'] ?? null;
+        $isBackfill = $run->kind === 'backfill';
         foreach ($list['rows'] as $row) {
+            if ($isBackfill && $row['closes_at']->isPast()) {
+                continue;
+            }
             try {
                 $tender = $this->writer->saveListRow(EgpPublicSource::NAME, $row);
             } catch (QueryException $error) {
@@ -135,8 +157,10 @@ final class Collector
                 $cursor['queue'][] = $row['external_id'];
             }
         }
-        // A page of tenders from before then means the new ones are done.
-        $reachedKnown = $list['rows'] !== [] && $known === count($list['rows']);
+        // A page of tenders from before then means the new ones are done. The list has the newest first.
+        $reachedKnown = $list['rows'] !== [] && ($isBackfill
+            ? max(array_column($list['rows'], 'published_at'))->lt(now()->subDays(config('collector.backfill_days')))
+            : $known === count($list['rows']));
         $cursor['page'] = $reachedKnown || $cursor['page'] >= $list['total_pages'] ? null : $cursor['page'] + 1;
         $run->pages++;
         $run->cursor = $cursor;
@@ -173,7 +197,8 @@ final class Collector
     {
         RawPage::query()->where('created_at', '<', now()->subDays(config('collector.raw_page_days')))->delete();
         ParseFailure::query()->where('created_at', '<', now()->subDays(90))->delete();
-        SourceRun::query()->where('created_at', '<', now()->subDays(90))->delete();
+        // A finished backfill stays on record, or it would begin again.
+        SourceRun::query()->where('created_at', '<', now()->subDays(90))->whereNot(fn ($query) => $query->where('kind', 'backfill')->where('status', 'done'))->delete();
     }
 
     public function checkSilence(): void
