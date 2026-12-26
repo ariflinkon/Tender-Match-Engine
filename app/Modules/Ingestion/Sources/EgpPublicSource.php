@@ -8,6 +8,7 @@ use App\Modules\Ingestion\CircuitBreaker;
 use App\Modules\Ingestion\Models\ParseFailure;
 use App\Modules\Ingestion\Models\RawPage;
 use App\Modules\Ingestion\Models\SourceRun;
+use App\Modules\Ingestion\Models\SourceState;
 use App\Modules\Ingestion\ParseFailed;
 use App\Modules\Ingestion\Parsers\ListParser;
 use App\Modules\Ingestion\Parsers\NoticeParser;
@@ -83,6 +84,16 @@ final class EgpPublicSource implements TenderSource
         $this->client->refreshRobots(self::NAME, self::HOST.'/robots.txt');
     }
 
+    public function requestsLeft(): int
+    {
+        return config('collector.daily_cap') - $this->requestsToday($this->circuit->state(self::NAME));
+    }
+
+    private function requestsToday(SourceState $state): int
+    {
+        return $state->count_date?->toDateString() === now('Asia/Dhaka')->toDateString() ? $state->count_today : 0;
+    }
+
     public function health(): array
     {
         $state = $this->circuit->state(self::NAME);
@@ -92,7 +103,7 @@ final class EgpPublicSource implements TenderSource
 
         return [
             'source' => self::NAME, 'circuit' => $state->circuit, 'reason' => $state->reason, 'changed_at' => $state->changed_at,
-            'last_success_at' => $state->last_success_at, 'requests_today' => $state->count_date?->toDateString() === now('Asia/Dhaka')->toDateString() ? $state->count_today : 0,
+            'last_success_at' => $state->last_success_at, 'requests_today' => $this->requestsToday($state),
             'daily_cap' => config('collector.daily_cap'), 'pages_last_day' => $pages, 'pages_last_hour' => RawPage::query()->where('source', self::NAME)->where('created_at', '>', now()->subHour())->count(),
             'parse_failure_rate' => $pages === 0 ? 0.0 : round(100 * $failures / $pages, 1),
             'newest_tender_at' => Tender::query()->where('source', self::NAME)->max('created_at'),

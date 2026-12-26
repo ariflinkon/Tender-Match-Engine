@@ -37,6 +37,7 @@ Schedule::call(fn (Collector $collector) => $collector->start('recheck'))->name(
 foreach (config('collector.light_times') as $time) {
     Schedule::call(fn (Collector $collector) => $collector->start('light'))->name("light-$time")->timezone($dhaka)->dailyAt($time);
 }
+Schedule::call(fn (Collector $collector) => $collector->startBackfill())->name('backfill')->hourlyAt(5);
 Schedule::call(function (EgpPublicSource $portal, CircuitBreaker $circuit): void {
     if ($circuit->state(EgpPublicSource::NAME)->circuit === 'running') {
         try {

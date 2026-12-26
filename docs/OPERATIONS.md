@@ -31,7 +31,7 @@ Accounts, packages, coupons, orders, payments and invoices are on geckox.net, an
 
 ## Start collecting tenders
 
-Admin, Collector, write a reason, press Start. From the server: `php artisan collector:start --reason="who decided and why"`, which refuses if the portal had blocked us. It then runs by itself: new tenders at 09:00, 15:00 and 21:00 Bangladesh time, and a full pass at 00:30. To change the daytime checks, set `COLLECTOR_LIGHT_TIMES=09:00,15:00,21:00` in `.env` and run `php artisan config:cache`.
+Admin, Collector, write a reason, press Start. From the server: `php artisan collector:start --reason="who decided and why"`, which refuses if the portal had blocked us. It then runs by itself: new tenders every hour, and a longer pass at 00:30. Once, it also reads the older pages of the list for tenders that are still open (run `backfill`, a few days, only while no other run works, and it goes on where it was after a stop). For fewer checks, set `COLLECTOR_LIGHT_TIMES=09:00,15:00,21:00` in `.env` and run `php artisan config:cache`.
 
 It stops itself on a 401, 403, 429, CAPTCHA or login redirect on a data page, and stays stopped. Read the reason and look at the portal in your own browser before you start it again. Never work around a block.
 

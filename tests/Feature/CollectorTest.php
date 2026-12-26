@@ -229,10 +229,58 @@ it('reads a notice whose closing label leaves out the words before it', function
         ->and($notice['opens_at']->toDateTimeString())->toBe('2026-12-22 05:00:00');
 });
 
-it('visits e-GP three times in the day, at the times in config', function () {
+it('checks e-GP every hour', function () {
     $times = collect(app(Schedule::class)->events())->filter(fn ($event) => str_starts_with((string) $event->description, 'light'))->map(fn ($event) => $event->expression.' '.$event->timezone)->values()->all();
 
-    expect($times)->toBe(['0 9 * * * Asia/Dhaka', '0 15 * * * Asia/Dhaka', '0 21 * * * Asia/Dhaka']);
+    expect($times)->toBe(array_map(fn (int $hour): string => "0 $hour * * * Asia/Dhaka", range(0, 23)));
+});
+
+/** The saved list, said to have nine pages, with the given publishing and closing times. */
+function listOf(string $published, string $closes): string
+{
+    return preg_replace(['/\d{2}-\w{3}-\d{4} \d{2}:\d{2}(?=,<br)/', '/\d{2}-\w{3}-\d{4} \d{2}:\d{2}(?=<\/td)/', '/(totalPages" value=")1/'], [$published, $closes, '${1}9'], savedPage('list.html'));
+}
+
+it('reads the older pages once for open tenders, back to the day in config', function () {
+    Http::fake([
+        '*/TenderDetailsServlet' => Http::sequence()
+            ->push(listOf('01-Nov-2026 10:00', '01-Dec-2026 10:00'))
+            ->push(listOf('01-Nov-2026 10:00', '21-Dec-2026 23:00'))
+            ->push(listOf('01-Oct-2026 10:00', '01-Nov-2026 10:00')),
+        '*/ViewTender.jsp*' => Http::response(savedPage('notice.html')),
+        '*/SearchServlet' => Http::response(savedPage('plan.html')),
+    ]);
+    resumeCollector();
+    $run = app(Collector::class)->startBackfill();
+    app(Collector::class)->work();
+    app(Collector::class)->work();
+    expect($run->fresh()->status)->toBe('done')->and(Tender::query()->count())->toBe(2)
+        ->and(app(Collector::class)->startBackfill())->toBeNull();
+    // Three list pages, then one notice and its plan: nothing is asked about closed tenders.
+    Http::assertSentCount(5);
+});
+
+it('lets every other run go before the backfill, and keeps requests for them', function () {
+    portal(['list' => listOf('01-Dec-2026 10:00', '21-Dec-2026 23:00')]);
+    resumeCollector();
+    $backfill = app(Collector::class)->startBackfill();
+    $light = app(Collector::class)->start('light');
+    app(Collector::class)->work();
+    expect($light->fresh()->pages)->toBeGreaterThan(0)->and($backfill->fresh()->pages)->toBe(0)
+        ->and(app(Collector::class)->startBackfill())->toBeNull();
+    $light->update(['status' => 'done']);
+    config(['collector.daily_cap' => 1010]);
+    foreach (range(1, 5) as $turn) {
+        app(Collector::class)->work();
+    }
+    expect($backfill->fresh()->status)->toBe('running')->and($backfill->fresh()->pages)->toBeGreaterThan(0)
+        ->and(app(CircuitBreaker::class)->state('egp')->count_today)->toBeLessThan(1010);
+});
+
+it('goes on with a stopped backfill where it was', function () {
+    resumeCollector();
+    SourceRun::query()->create(['source' => 'egp', 'kind' => 'backfill', 'status' => 'stopped', 'cursor' => ['page' => 7, 'last_page' => 99, 'queue' => ['900001']]]);
+    expect(app(Collector::class)->startBackfill()->cursor)->toBe(['page' => 7, 'last_page' => 99, 'queue' => ['900001']]);
 });
 
 it('reads past the pages a daytime check has seen, back to the last whole pass', function () {
